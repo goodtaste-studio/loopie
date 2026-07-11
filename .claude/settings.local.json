@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm -v)",
+      "Read(//usr/local/bin/**)",
+      "Bash(/usr/local/bin/node -v)",
+      "Bash(kill 5838)",
+      "Bash(curl -s -A \"Mozilla/5.0 \\(Macintosh; Intel Mac OS X 10_15_7\\) AppleWebKit/537.36 \\(KHTML, like Gecko\\) Chrome/120.0.0.0 Safari/537.36\" \"https://fonts.gstatic.com/s/playfairdisplay/v40/nuFiD-vYSZviVYUb_rj3ij__anPXDTzYgEM86xQ.woff2\" -o \"/Users/veronicareysouto/Desktop/Studio/Proyectos/Loopie/public/fonts/playfair-display-400.woff2\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" \"https://phomcsukgeimhigednbn.supabase.co/rest/v1/projects?select=id&limit=1\" -H \"apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBob21jc3VrZ2VpbWhpZ2VkbmJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5ODU3NzcsImV4cCI6MjA5ODU2MTc3N30.8CqcgtTzPQADd2AluMafVw0f0WNpNNXXuD-SgW-zomY\" -H \"Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBob21jc3VrZ2VpbWhpZ2VkbmJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5ODU3NzcsImV4cCI6MjA5ODU2MTc3N30.8CqcgtTzPQADd2AluMafVw0f0WNpNNXXuD-SgW-zomY\")",
+      "Bash(curl -s \"https://phomcsukgeimhigednbn.supabase.co/auth/v1/settings\" -H \"apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBob21jc3VrZ2VpbWhpZ2VkbmJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5ODU3NzcsImV4cCI6MjA5ODU2MTc3N30.8CqcgtTzPQADd2AluMafVw0f0WNpNNXXuD-SgW-zomY\")",
+      "Bash(npm run *)",
+      "Bash(gh auth *)"
+    ]
+  }
+}

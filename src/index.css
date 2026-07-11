@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/playfair-display-400.woff2') format('woff2');
+}
+
+@theme {
+  --color-cream: #f5f2eb;
+  --color-ink: #1c1c1a;
+  --color-brand-red: #ff3d00;
+  --color-brand-yellow: #ffe500;
+  --color-brand-cobalt: #0057ff;
+  --color-placeholder: #d5d2ca;
+  --font-display: 'Playfair Display', serif;
+}
