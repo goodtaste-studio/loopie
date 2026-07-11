@@ -189,6 +189,11 @@ create table if not exists public.materials (
   created_at timestamptz not null default now()
 );
 
+-- Tipo de material (hilo, agujas, ganchillo...), añadido después de la
+-- tabla inicial: los materiales existentes se backfillean como 'otro'.
+alter table public.materials add column if not exists type text not null default 'otro'
+  check (type in ('hilo', 'agujas', 'ganchillo', 'tijeras', 'marcadores', 'otro'));
+
 create index if not exists materials_project_id_idx on public.materials(project_id);
 
 alter table public.materials enable row level security;

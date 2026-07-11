@@ -7,8 +7,6 @@ import {
   DIFFICULTIES,
   RECIPIENT_META,
   RECIPIENTS,
-  STATUS_META,
-  STATUSES,
 } from '../data/projects'
 import { uploadCoverImage } from '../lib/api/storage'
 
@@ -17,24 +15,18 @@ const inputClass =
 
 const EMPTY_FORM = {
   name: '',
-  description: '',
   craftType: 'crochet',
-  status: 'sin_empezar',
   recipient: 'para_mi',
   difficulty: 'relajado',
-  progress: 0,
   cover: null,
 }
 
 function formFromProject(project) {
   return {
     name: project.name,
-    description: project.description ?? '',
     craftType: project.craftType,
-    status: project.status,
     recipient: project.recipient,
     difficulty: project.difficulty,
-    progress: project.progress,
     cover: project.cover,
   }
 }
@@ -73,6 +65,8 @@ function PillGroup({ options, value, onChange }) {
     </div>
   )
 }
+
+const FORM_ID = 'project-form'
 
 function ProjectFormModal({
   open,
@@ -147,36 +141,14 @@ function ProjectFormModal({
         coverUrl = await uploadCoverImage(coverFile, userId)
       }
 
-      const sharedFields = {
+      await onSave({
         name: form.name.trim(),
-        description: form.description.trim(),
         cover: coverUrl,
         craftType: form.craftType,
-        status: form.status,
-        progress: Number(form.progress),
         recipient: form.recipient,
         pieceType,
         difficulty: form.difficulty,
-      }
-
-      if (isEditMode) {
-        const wasFinished = project.status === 'terminado'
-        const isFinished = form.status === 'terminado'
-        let finishedAt = project.finishedAt ?? null
-        if (isFinished && !wasFinished) {
-          finishedAt = new Date().toISOString().slice(0, 10)
-        } else if (!isFinished && wasFinished) {
-          finishedAt = null
-        }
-        await onSave({ ...sharedFields, finishedAt })
-      } else {
-        await onSave({
-          ...sharedFields,
-          finishedAt: form.status === 'terminado'
-            ? new Date().toISOString().slice(0, 10)
-            : null,
-        })
-      }
+      })
     } catch (error) {
       console.error(error)
       setSaveError('No se pudo guardar el proyecto. Intenta de nuevo.')
@@ -186,239 +158,216 @@ function ProjectFormModal({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-cream">
-      <div className="mx-auto w-full lg:max-w-[800px]">
-        <form onSubmit={handleSubmit} className="px-4 py-6 sm:px-6">
-          <div className="mb-6 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Cerrar sin guardar"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
+    <div className="fixed inset-0 z-50 flex flex-col bg-cream">
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full lg:max-w-[800px]">
+          <form
+            id={FORM_ID}
+            onSubmit={handleSubmit}
+            className="px-4 pb-8 pt-6 sm:px-6"
+          >
+            <div className="mb-6 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Cerrar sin guardar"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
               >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
 
-            <h1 className="text-base font-semibold text-ink">
-              {isEditMode ? 'Editar proyecto' : 'Nuevo proyecto'}
-            </h1>
-
-            <button
-              type="submit"
-              disabled={!form.name.trim() || isSaving}
-              className="rounded-full bg-brand-red px-4 py-2 text-sm font-medium text-cream transition hover:bg-brand-red/90 disabled:opacity-40"
-            >
-              {isSaving ? 'Guardando...' : 'Guardar'}
-            </button>
-          </div>
-
-          {saveError && (
-            <p className="mb-4 text-center text-sm text-brand-red">
-              {saveError}
-            </p>
-          )}
-
-          <div className="mb-6">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="relative block h-[200px] w-full overflow-hidden rounded-2xl bg-placeholder"
-            >
-              {form.cover ? (
-                <img
-                  src={form.cover}
-                  alt="Portada del proyecto"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink/50">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-7 w-7"
-                  >
-                    <path d="M3 7h4l2-3h6l2 3h4v13H3V7Z" />
-                    <circle cx="12" cy="13" r="4" />
-                  </svg>
-                  <span className="text-sm font-medium">
-                    Subir desde galería o cámara
-                  </span>
-                </span>
-              )}
-            </button>
-          </div>
-
-          <FormField label="Nombre">
-            <input
-              type="text"
-              value={form.name}
-              onChange={(event) => updateField('name')(event.target.value)}
-              placeholder="Ej. Bufanda infinita jaspeada"
-              autoFocus
-              className={inputClass}
-            />
-          </FormField>
-
-          <FormField label="Descripción (opcional)">
-            <textarea
-              value={form.description}
-              onChange={(event) =>
-                updateField('description')(event.target.value)
-              }
-              rows={3}
-              placeholder="Notas sobre el proyecto..."
-              className="w-full rounded-2xl border border-ink/15 bg-white px-3.5 py-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink/30 focus:outline-none"
-            />
-          </FormField>
-
-          <FormField label="Tipo">
-            <PillGroup
-              options={CRAFT_TYPES.map((id) => ({
-                id,
-                label: CRAFT_TYPE_META[id].label,
-              }))}
-              value={form.craftType}
-              onChange={updateField('craftType')}
-            />
-          </FormField>
-
-          <FormField label="Estado">
-            <PillGroup
-              options={STATUSES.map((id) => ({
-                id,
-                label: STATUS_META[id].label,
-              }))}
-              value={form.status}
-              onChange={updateField('status')}
-            />
-          </FormField>
-
-          <FormField label="Destinatario">
-            <PillGroup
-              options={RECIPIENTS.map((id) => ({
-                id,
-                label: RECIPIENT_META[id].label,
-              }))}
-              value={form.recipient}
-              onChange={updateField('recipient')}
-            />
-          </FormField>
-
-          <FormField label="Tipo de pieza">
-            <div className="flex flex-wrap gap-2">
-              {pieceTypes.map((pt) => {
-                const active = pieceType === pt.id
-                return (
-                  <span
-                    key={pt.id}
-                    className={`inline-flex items-center rounded-full text-sm font-medium transition ${
-                      active
-                        ? 'bg-brand-red text-cream'
-                        : 'border border-ink/15 text-ink/70'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setPieceType(pt.id)}
-                      className="py-1.5 pl-3.5 pr-1.5"
-                    >
-                      {pt.label}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePieceType(pt.id)}
-                      aria-label={`Eliminar categoría ${pt.label}`}
-                      className="mr-2 rounded-full p-0.5 transition hover:bg-ink/10"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        className="h-3 w-3"
-                      >
-                        <path d="M18 6 6 18M6 6l12 12" />
-                      </svg>
-                    </button>
-                  </span>
-                )
-              })}
+              <h1 className="text-base font-semibold text-ink">
+                {isEditMode ? 'Editar proyecto' : 'Nuevo proyecto'}
+              </h1>
             </div>
-            <div className="mt-3 flex gap-2">
+
+            <div className="mb-6">
               <input
-                type="text"
-                value={newCategory}
-                onChange={(event) => setNewCategory(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    handleAddCategory(event)
-                  }
-                }}
-                placeholder="Nueva categoría"
-                className={inputClass}
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
               />
               <button
                 type="button"
-                onClick={handleAddCategory}
-                disabled={!newCategory.trim()}
-                className="shrink-0 rounded-full border border-ink/15 px-3.5 py-2 text-sm font-medium text-ink/70 transition hover:border-ink/30 disabled:opacity-40"
+                onClick={() => fileInputRef.current?.click()}
+                className="relative block h-[200px] w-full overflow-hidden rounded-2xl bg-placeholder"
               >
-                Añadir
+                {form.cover ? (
+                  <img
+                    src={form.cover}
+                    alt="Portada del proyecto"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink/50">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-7 w-7"
+                    >
+                      <path d="M3 7h4l2-3h6l2 3h4v13H3V7Z" />
+                      <circle cx="12" cy="13" r="4" />
+                    </svg>
+                    <span className="text-sm font-medium">
+                      Subir foto {isEditMode ? '' : '(opcional)'}
+                    </span>
+                  </span>
+                )}
               </button>
             </div>
-          </FormField>
 
-          <FormField label="Dificultad">
-            <PillGroup
-              options={DIFFICULTIES.map((id) => ({
-                id,
-                label: DIFFICULTY_META[id].label,
-              }))}
-              value={form.difficulty}
-              onChange={updateField('difficulty')}
-            />
-          </FormField>
+            <FormField label="Nombre">
+              <input
+                type="text"
+                value={form.name}
+                onChange={(event) => updateField('name')(event.target.value)}
+                placeholder="Ej. Bufanda infinita jaspeada"
+                autoFocus
+                className={inputClass}
+              />
+            </FormField>
 
-          <FormField label={`Progreso — ${form.progress}%`}>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={form.progress}
-              onChange={(event) =>
-                updateField('progress')(event.target.value)
-              }
-              className="w-full accent-brand-red"
-            />
-          </FormField>
-        </form>
+            <FormField label="Tipo">
+              <PillGroup
+                options={CRAFT_TYPES.map((id) => ({
+                  id,
+                  label: CRAFT_TYPE_META[id].label,
+                }))}
+                value={form.craftType}
+                onChange={updateField('craftType')}
+              />
+            </FormField>
+
+            {isEditMode && (
+              <>
+                <FormField label="Destinatario">
+                  <PillGroup
+                    options={RECIPIENTS.map((id) => ({
+                      id,
+                      label: RECIPIENT_META[id].label,
+                    }))}
+                    value={form.recipient}
+                    onChange={updateField('recipient')}
+                  />
+                </FormField>
+
+                <FormField label="Tipo de pieza">
+                  <div className="flex flex-wrap gap-2">
+                    {pieceTypes.map((pt) => {
+                      const active = pieceType === pt.id
+                      return (
+                        <span
+                          key={pt.id}
+                          className={`inline-flex items-center rounded-full text-sm font-medium transition ${
+                            active
+                              ? 'bg-brand-red text-cream'
+                              : 'border border-ink/15 text-ink/70'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setPieceType(pt.id)}
+                            className="py-1.5 pl-3.5 pr-1.5"
+                          >
+                            {pt.label}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePieceType(pt.id)}
+                            aria-label={`Eliminar categoría ${pt.label}`}
+                            className="mr-2 rounded-full p-0.5 transition hover:bg-ink/10"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              strokeLinecap="round"
+                              className="h-3 w-3"
+                            >
+                              <path d="M18 6 6 18M6 6l12 12" />
+                            </svg>
+                          </button>
+                        </span>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      type="text"
+                      value={newCategory}
+                      onChange={(event) => setNewCategory(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          handleAddCategory(event)
+                        }
+                      }}
+                      placeholder="Nueva categoría"
+                      className={inputClass}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCategory}
+                      disabled={!newCategory.trim()}
+                      className="shrink-0 rounded-full border border-ink/15 px-3.5 py-2 text-sm font-medium text-ink/70 transition hover:border-ink/30 disabled:opacity-40"
+                    >
+                      Añadir
+                    </button>
+                  </div>
+                </FormField>
+
+                <FormField label="Dificultad">
+                  <PillGroup
+                    options={DIFFICULTIES.map((id) => ({
+                      id,
+                      label: DIFFICULTY_META[id].label,
+                    }))}
+                    value={form.difficulty}
+                    onChange={updateField('difficulty')}
+                  />
+                </FormField>
+              </>
+            )}
+          </form>
+        </div>
+      </div>
+
+      <div className="shrink-0 border-t border-ink/10 bg-cream px-4 py-3 sm:px-6">
+        <div className="mx-auto w-full lg:max-w-[800px]">
+          {saveError && (
+            <p className="mb-2 text-center text-sm text-brand-red">
+              {saveError}
+            </p>
+          )}
+          <button
+            type="submit"
+            form={FORM_ID}
+            disabled={!form.name.trim() || isSaving}
+            className="w-full rounded-full bg-brand-red py-3 text-sm font-medium text-cream transition hover:bg-brand-red/90 disabled:opacity-40"
+          >
+            {isSaving ? 'Guardando...' : 'Guardar'}
+          </button>
+        </div>
       </div>
     </div>,
     document.body,

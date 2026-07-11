@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { DIFFICULTY_META, RECIPIENT_META } from '../data/projects'
+import {
+  DIFFICULTY_META,
+  RECIPIENT_META,
+  STATUS_META,
+  STATUSES,
+} from '../data/projects'
+import { MATERIAL_TYPE_META, MATERIAL_TYPES } from '../data/materials'
 import StatusBadge from '../components/StatusBadge'
 import ShareCardModal from '../components/ShareCardModal'
 import ProjectFormModal from '../components/ProjectFormModal'
@@ -165,9 +171,17 @@ function CounterCard({
   )
 }
 
+const MATERIAL_FIELD_META = {
+  brand: { placeholder: 'Marca' },
+  color: { placeholder: 'Color' },
+  quantity: { placeholder: 'Cantidad' },
+  price: { placeholder: 'Precio' },
+}
+
 function MaterialForm({ initialValues, onSubmit, onCancel }) {
   const [values, setValues] = useState({
     name: initialValues.name ?? '',
+    type: initialValues.type ?? 'otro',
     brand: initialValues.brand ?? '',
     color: initialValues.color ?? '',
     quantity: initialValues.quantity ?? '',
@@ -176,6 +190,19 @@ function MaterialForm({ initialValues, onSubmit, onCancel }) {
 
   const updateField = (field) => (event) =>
     setValues((prev) => ({ ...prev, [field]: event.target.value }))
+
+  const updateType = (type) => {
+    const fields = MATERIAL_TYPE_META[type]?.fields ?? []
+    setValues((prev) => {
+      const next = { ...prev, type }
+      for (const field of ['brand', 'color', 'quantity', 'price']) {
+        if (!fields.includes(field)) next[field] = ''
+      }
+      return next
+    })
+  }
+
+  const visibleFields = MATERIAL_TYPE_META[values.type]?.fields ?? []
 
   const handleSubmit = (event) => {
     event.preventDefault()
@@ -196,38 +223,42 @@ function MaterialForm({ initialValues, onSubmit, onCancel }) {
         autoFocus
         className={inputClass}
       />
-      <div className="grid grid-cols-2 gap-2">
-        <input
-          type="text"
-          value={values.brand}
-          onChange={updateField('brand')}
-          placeholder="Marca"
-          className={inputClass}
-        />
-        <input
-          type="text"
-          value={values.color}
-          onChange={updateField('color')}
-          placeholder="Color"
-          className={inputClass}
-        />
+
+      <div className="flex flex-wrap gap-1.5">
+        {MATERIAL_TYPES.map((type) => {
+          const active = values.type === type
+          return (
+            <button
+              key={type}
+              type="button"
+              onClick={() => updateType(type)}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                active
+                  ? 'bg-brand-red text-cream'
+                  : 'border border-ink/15 text-ink/60 hover:border-ink/30'
+              }`}
+            >
+              {MATERIAL_TYPE_META[type].label}
+            </button>
+          )
+        })}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <input
-          type="text"
-          value={values.quantity}
-          onChange={updateField('quantity')}
-          placeholder="Cantidad"
-          className={inputClass}
-        />
-        <input
-          type="text"
-          value={values.price}
-          onChange={updateField('price')}
-          placeholder="Precio"
-          className={inputClass}
-        />
-      </div>
+
+      {visibleFields.length > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          {visibleFields.map((field) => (
+            <input
+              key={field}
+              type="text"
+              value={values[field]}
+              onChange={updateField(field)}
+              placeholder={MATERIAL_FIELD_META[field].placeholder}
+              className={inputClass}
+            />
+          ))}
+        </div>
+      )}
+
       <div className="flex gap-2 pt-1">
         <button
           type="submit"
@@ -287,6 +318,13 @@ function ProjectDetailPage({
   const [checkedMaterials, setCheckedMaterials] = useState([])
   const [addingMaterial, setAddingMaterial] = useState(false)
   const [editingMaterialId, setEditingMaterialId] = useState(null)
+
+  const [progress, setProgress] = useState(0)
+
+  useEffect(() => {
+    setProgress(project?.progress ?? 0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
 
   useEffect(() => {
     if (!id) return
@@ -493,6 +531,24 @@ function ProjectDetailPage({
     await deleteMaterialRow(materialId)
   }
 
+  const handleStatusChange = (status) => {
+    if (status === project.status) return
+    const wasFinished = project.status === 'terminado'
+    const isFinished = status === 'terminado'
+    let finishedAt = project.finishedAt ?? null
+    if (isFinished && !wasFinished) {
+      finishedAt = new Date().toISOString().slice(0, 10)
+    } else if (!isFinished && wasFinished) {
+      finishedAt = null
+    }
+    onUpdateProject(project.id, { status, finishedAt }).catch(console.error)
+  }
+
+  const commitProgress = () => {
+    if (progress === project.progress) return
+    onUpdateProject(project.id, { progress }).catch(console.error)
+  }
+
   const handleDeleteProject = async () => {
     setDeleting(true)
     try {
@@ -592,6 +648,49 @@ function ProjectDetailPage({
             {pieceTypeLabel && <Tag>{pieceTypeLabel}</Tag>}
             {recipientLabel && <Tag>{recipientLabel}</Tag>}
             {difficultyLabel && <Tag>{difficultyLabel}</Tag>}
+          </div>
+
+          <div className="mb-6">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/50">
+              Estado
+            </p>
+            <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {STATUSES.map((status) => {
+                const meta = STATUS_META[status]
+                const active = project.status === status
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => handleStatusChange(status)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                      active
+                        ? meta.badge
+                        : 'border border-ink/15 text-ink/70 hover:border-ink/30'
+                    }`}
+                  >
+                    {meta.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <p className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink/50">
+              <span>Progreso</span>
+              <span className="text-ink">{progress}%</span>
+            </p>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={progress}
+              onChange={(event) => setProgress(Number(event.target.value))}
+              onMouseUp={commitProgress}
+              onTouchEnd={commitProgress}
+              className="w-full accent-brand-red"
+            />
           </div>
 
           {activeSection ? (
@@ -933,6 +1032,7 @@ function ProjectDetailPage({
                   <MaterialForm
                     initialValues={{
                       name: '',
+                      type: 'otro',
                       brand: '',
                       color: '',
                       quantity: '',
@@ -999,15 +1099,21 @@ function ProjectDetailPage({
                             )}
                           </button>
                           <div className="min-w-0 flex-1">
-                            <p
-                              className={`text-sm font-medium ${
-                                checked
-                                  ? 'text-ink/40 line-through'
-                                  : 'text-ink'
-                              }`}
-                            >
-                              {material.name}
-                            </p>
+                            <div className="flex items-center gap-1.5">
+                              <p
+                                className={`text-sm font-medium ${
+                                  checked
+                                    ? 'text-ink/40 line-through'
+                                    : 'text-ink'
+                                }`}
+                              >
+                                {material.name}
+                              </p>
+                              <span className="shrink-0 rounded-full bg-ink/5 px-2 py-0.5 text-[10px] font-medium text-ink/50">
+                                {MATERIAL_TYPE_META[material.type]?.label ??
+                                  MATERIAL_TYPE_META.otro.label}
+                              </span>
+                            </div>
                             {details && (
                               <p className="mt-0.5 text-xs text-ink/50">
                                 {details}

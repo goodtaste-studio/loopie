@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { RECIPIENT_META, RECIPIENTS } from '../data/projects'
+import {
+  DIFFICULTY_META,
+  DIFFICULTIES,
+  RECIPIENT_META,
+  RECIPIENTS,
+} from '../data/projects'
 
 function FilterPanel({
   open,
@@ -10,17 +15,21 @@ function FilterPanel({
   onRemovePieceType,
   appliedRecipients,
   appliedPieceTypeIds,
+  appliedDifficulties,
   onApply,
 }) {
   const [pendingRecipients, setPendingRecipients] = useState(appliedRecipients)
   const [pendingPieceTypeIds, setPendingPieceTypeIds] =
     useState(appliedPieceTypeIds)
+  const [pendingDifficulties, setPendingDifficulties] =
+    useState(appliedDifficulties)
   const [newCategory, setNewCategory] = useState('')
 
   useEffect(() => {
     if (open) {
       setPendingRecipients(appliedRecipients)
       setPendingPieceTypeIds(appliedPieceTypeIds)
+      setPendingDifficulties(appliedDifficulties)
       setNewCategory('')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -33,6 +42,14 @@ function FilterPanel({
       prev.includes(recipient)
         ? prev.filter((r) => r !== recipient)
         : [...prev, recipient],
+    )
+  }
+
+  const toggleDifficulty = (difficulty) => {
+    setPendingDifficulties((prev) =>
+      prev.includes(difficulty)
+        ? prev.filter((d) => d !== difficulty)
+        : [...prev, difficulty],
     )
   }
 
@@ -62,10 +79,11 @@ function FilterPanel({
   const handleClear = () => {
     setPendingRecipients([])
     setPendingPieceTypeIds([])
+    setPendingDifficulties([])
   }
 
   const handleApply = () => {
-    onApply(pendingRecipients, pendingPieceTypeIds)
+    onApply(pendingRecipients, pendingPieceTypeIds, pendingDifficulties)
     onClose()
   }
 
@@ -189,6 +207,31 @@ function FilterPanel({
               Añadir
             </button>
           </form>
+        </section>
+
+        <section className="mb-6">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/50">
+            Dificultad
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {DIFFICULTIES.map((difficulty) => {
+              const active = pendingDifficulties.includes(difficulty)
+              return (
+                <button
+                  key={difficulty}
+                  type="button"
+                  onClick={() => toggleDifficulty(difficulty)}
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                    active
+                      ? 'bg-brand-cobalt text-cream'
+                      : 'border border-ink/15 text-ink/70 hover:border-ink/30'
+                  }`}
+                >
+                  {DIFFICULTY_META[difficulty].label}
+                </button>
+              )
+            })}
+          </div>
         </section>
 
         <div className="flex gap-3">

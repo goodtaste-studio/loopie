@@ -16,11 +16,13 @@ function ProjectsPage({
   const [selectedStatus, setSelectedStatus] = useState('todos')
   const [selectedRecipients, setSelectedRecipients] = useState([])
   const [selectedPieceTypeIds, setSelectedPieceTypeIds] = useState([])
+  const [selectedDifficulties, setSelectedDifficulties] = useState([])
   const [createOpen, setCreateOpen] = useState(false)
 
-  const handleApplyFilters = (recipients, pieceTypeIds) => {
+  const handleApplyFilters = (recipients, pieceTypeIds, difficulties) => {
     setSelectedRecipients(recipients)
     setSelectedPieceTypeIds(pieceTypeIds)
+    setSelectedDifficulties(difficulties)
   }
 
   const filteredProjects = useMemo(() => {
@@ -33,9 +35,20 @@ function ProjectsPage({
       const matchesPieceType =
         selectedPieceTypeIds.length === 0 ||
         selectedPieceTypeIds.includes(project.pieceType)
-      return matchesStatus && matchesRecipient && matchesPieceType
+      const matchesDifficulty =
+        selectedDifficulties.length === 0 ||
+        selectedDifficulties.includes(project.difficulty)
+      return (
+        matchesStatus && matchesRecipient && matchesPieceType && matchesDifficulty
+      )
     })
-  }, [projects, selectedStatus, selectedRecipients, selectedPieceTypeIds])
+  }, [
+    projects,
+    selectedStatus,
+    selectedRecipients,
+    selectedPieceTypeIds,
+    selectedDifficulties,
+  ])
 
   return (
     <div className="min-h-screen bg-cream">
@@ -88,6 +101,7 @@ function ProjectsPage({
               onStatusChange={setSelectedStatus}
               selectedRecipients={selectedRecipients}
               selectedPieceTypeIds={selectedPieceTypeIds}
+              selectedDifficulties={selectedDifficulties}
               pieceTypes={pieceTypes}
               onAddPieceType={onAddPieceType}
               onRemovePieceType={onRemovePieceType}

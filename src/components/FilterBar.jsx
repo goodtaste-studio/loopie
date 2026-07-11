@@ -7,13 +7,17 @@ function FilterBar({
   onStatusChange,
   selectedRecipients,
   selectedPieceTypeIds,
+  selectedDifficulties,
   pieceTypes,
   onAddPieceType,
   onRemovePieceType,
   onApplyFilters,
 }) {
   const [panelOpen, setPanelOpen] = useState(false)
-  const activeCount = selectedRecipients.length + selectedPieceTypeIds.length
+  const activeCount =
+    selectedRecipients.length +
+    selectedPieceTypeIds.length +
+    selectedDifficulties.length
 
   return (
     <div className="flex items-center gap-2">
@@ -85,6 +89,7 @@ function FilterBar({
         onRemovePieceType={onRemovePieceType}
         appliedRecipients={selectedRecipients}
         appliedPieceTypeIds={selectedPieceTypeIds}
+        appliedDifficulties={selectedDifficulties}
         onApply={onApplyFilters}
       />
     </div>

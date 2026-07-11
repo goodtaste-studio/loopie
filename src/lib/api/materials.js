@@ -4,6 +4,7 @@ function fromRow(row) {
   return {
     id: row.id,
     name: row.name,
+    type: row.type ?? 'otro',
     brand: row.brand ?? '',
     color: row.color ?? '',
     quantity: row.quantity ?? '',
@@ -14,6 +15,7 @@ function fromRow(row) {
 function toRow(values) {
   return {
     name: values.name,
+    type: values.type ?? 'otro',
     brand: values.brand ?? '',
     color: values.color ?? '',
     quantity: values.quantity ?? '',
