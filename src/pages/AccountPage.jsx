@@ -197,6 +197,46 @@ function ChangeEmailSection({ auth }) {
   )
 }
 
+function SignOutDialog({ open, onCancel, onConfirm, signingOut }) {
+  if (!open) return null
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+      onClick={() => !signingOut && onCancel()}
+    >
+      <div
+        className="w-full max-w-[340px] rounded-2xl bg-cream p-5 text-center shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <p className="text-base font-semibold text-ink">¿Cerrar sesión?</p>
+        <p className="mt-1 text-sm text-ink/60">
+          Podrás volver a iniciar sesión cuando quieras.
+        </p>
+        <div className="mt-5 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={signingOut}
+            className="rounded-full bg-ink py-2.5 text-sm font-medium text-cream transition hover:bg-ink/90 disabled:opacity-50"
+          >
+            {signingOut ? 'Cerrando sesión...' : 'Cerrar sesión'}
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={signingOut}
+            className="py-2 text-sm font-medium text-ink/50 transition hover:text-ink/70 disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 function DeleteAccountDialog({ step, projectsCount, onCancel, onConfirmStep1, onConfirmDelete, deleting, error }) {
   if (step === 0) return null
 
@@ -283,6 +323,8 @@ function AccountPage({ auth, projectsCount }) {
   const [deleteStep, setDeleteStep] = useState(0)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
+  const [signOutOpen, setSignOutOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
 
   const handleConfirmDelete = async () => {
     setDeleting(true)
@@ -293,6 +335,16 @@ function AccountPage({ auth, projectsCount }) {
     } catch (err) {
       setDeleteError('No se pudo eliminar la cuenta. Intenta de nuevo.')
       setDeleting(false)
+    }
+  }
+
+  const handleConfirmSignOut = async () => {
+    setSigningOut(true)
+    try {
+      await auth.signOut()
+      navigate('/login')
+    } catch (err) {
+      setSigningOut(false)
     }
   }
 
@@ -335,6 +387,16 @@ function AccountPage({ auth, projectsCount }) {
               <ChangeEmailSection auth={auth} />
               <ChangePasswordSection auth={auth} />
 
+              <Section title="Sesión">
+                <button
+                  type="button"
+                  onClick={() => setSignOutOpen(true)}
+                  className="w-full rounded-full border border-ink/15 py-2 text-sm font-medium text-ink transition hover:border-ink/30"
+                >
+                  Cerrar sesión
+                </button>
+              </Section>
+
               <Section title="Zona de peligro">
                 <button
                   type="button"
@@ -351,6 +413,13 @@ function AccountPage({ auth, projectsCount }) {
           )}
         </div>
       </div>
+
+      <SignOutDialog
+        open={signOutOpen}
+        signingOut={signingOut}
+        onCancel={() => !signingOut && setSignOutOpen(false)}
+        onConfirm={handleConfirmSignOut}
+      />
 
       <DeleteAccountDialog
         step={deleteStep}

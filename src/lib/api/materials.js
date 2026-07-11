@@ -9,6 +9,7 @@ function fromRow(row) {
     color: row.color ?? '',
     quantity: row.quantity ?? '',
     price: row.price ?? '',
+    createdAt: row.created_at,
   }
 }
 

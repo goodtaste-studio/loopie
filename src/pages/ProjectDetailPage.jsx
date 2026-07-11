@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -298,6 +298,7 @@ function ProjectDetailPage({
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [photoOpen, setPhotoOpen] = useState(false)
 
   const [sections, setSections] = useState([])
   const [savingSection, setSavingSection] = useState(false)
@@ -347,6 +348,24 @@ function ProjectDetailPage({
       isMounted = false
     }
   }, [id])
+
+  // "Días trabajados" = fechas únicas en las que hubo alguna actividad
+  // real en el proyecto: una sección de contador creada/guardada, una
+  // entrada de diario o un material añadido. Los taps de +1/-1 no cuentan
+  // porque no generan una fila nueva (no tocan created_at).
+  const daysWorked = useMemo(() => {
+    const dates = new Set()
+    sections.forEach((s) => {
+      if (s.createdAt) dates.add(s.createdAt.slice(0, 10))
+    })
+    diaryEntries.forEach((e) => {
+      if (e.date) dates.add(e.date)
+    })
+    materialsList.forEach((m) => {
+      if (m.createdAt) dates.add(m.createdAt.slice(0, 10))
+    })
+    return dates.size
+  }, [sections, diaryEntries, materialsList])
 
   if (!project) {
     return (
@@ -628,7 +647,22 @@ function ProjectDetailPage({
             </div>
           </div>
 
-          <div className="relative mb-4 h-[120px] w-full overflow-hidden rounded-2xl bg-placeholder">
+          <div
+            role={project.cover ? 'button' : undefined}
+            tabIndex={project.cover ? 0 : undefined}
+            onClick={project.cover ? () => setPhotoOpen(true) : undefined}
+            onKeyDown={
+              project.cover
+                ? (event) => {
+                    if (event.key === 'Enter') setPhotoOpen(true)
+                  }
+                : undefined
+            }
+            aria-label={project.cover ? 'Ver foto en pantalla completa' : undefined}
+            className={`relative mb-4 h-[120px] w-full overflow-hidden rounded-2xl bg-placeholder ${
+              project.cover ? 'cursor-pointer' : ''
+            }`}
+          >
             {project.cover && (
               <img
                 src={project.cover}
@@ -1241,12 +1275,49 @@ function ProjectDetailPage({
           document.body,
         )}
 
+      {photoOpen &&
+        project.cover &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4"
+            onClick={() => setPhotoOpen(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setPhotoOpen(false)}
+              aria-label="Cerrar"
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+            <img
+              src={project.cover}
+              alt={project.name}
+              className="max-h-full max-w-full object-contain"
+              onClick={(event) => event.stopPropagation()}
+            />
+          </div>,
+          document.body,
+        )}
+
       <ShareCardModal
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         project={project}
         sections={historySections}
         materials={materialsList}
+        daysWorked={daysWorked}
       />
 
       <ProjectFormModal

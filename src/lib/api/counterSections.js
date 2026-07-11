@@ -1,7 +1,12 @@
 import { supabase } from '../supabaseClient'
 
 function fromRow(row) {
-  return { id: row.id, name: row.name, rounds: row.row_count }
+  return {
+    id: row.id,
+    name: row.name,
+    rounds: row.row_count,
+    createdAt: row.created_at,
+  }
 }
 
 export async function fetchCounterSections(projectId) {

@@ -30,7 +30,7 @@ function formatShortDate(date) {
     .replace('.', '')
 }
 
-function getStats(project, sections, materials) {
+function getStats(project, sections, materials, daysWorked) {
   const totalRounds = sections.reduce((sum, s) => sum + s.rounds, 0)
   const startDate = project.createdAt
     ? new Date(`${project.createdAt}T00:00:00`)
@@ -52,17 +52,18 @@ function getStats(project, sections, materials) {
     sectionsCount: sections.length,
     materialsCount: materials.length,
     daysInProject,
+    daysWorked,
     startDateLabel: formatShortDate(startDate),
     endDateLabel: formatShortDate(endDate),
   }
 }
 
-function StatBlock({ value, label, dark, valueClassName }) {
+function StatBlock({ value, label, dark, valueClassName, className }) {
   return (
     <div
       className={`flex flex-col justify-center rounded-[10px] p-3 ${
         dark ? 'bg-white/[0.06]' : 'border border-black/5 bg-cream'
-      }`}
+      } ${className ?? ''}`}
     >
       <div
         className={`text-[22px] font-bold leading-none ${
@@ -111,6 +112,12 @@ function TemplateA({ project, stats }) {
             dark
           />
           <StatBlock value={stats.materialsCount} label="Materiales" dark />
+          <StatBlock
+            value={stats.daysWorked}
+            label="Días trabajados"
+            dark
+            className="col-span-2"
+          />
         </div>
       </div>
       <div className="flex items-end justify-between">
@@ -135,7 +142,7 @@ function TemplateB({ project, stats }) {
       ) : (
         <div className="absolute inset-0 bg-placeholder" />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 from-50% to-black/10" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
       <span className="absolute left-5 top-4 z-10 text-[9px] uppercase tracking-[0.14em] text-white/40">
         Loopie
       </span>
@@ -210,7 +217,7 @@ function TemplateC({ project, stats }) {
           />
           <StatBlock value={stats.totalRounds} label="Vueltas" />
           <StatBlock value={stats.sectionsCount} label="Secciones" />
-          <StatBlock value={`${stats.daysInProject}d`} label="En proyecto" />
+          <StatBlock value={stats.daysWorked} label="Días trabajados" />
         </div>
         <p className="mt-1.5 shrink-0 text-right text-[9px] uppercase tracking-[0.1em] text-ink/30">
           Loopie
@@ -250,6 +257,13 @@ function TemplateD({ project, stats }) {
             dark
           />
           <StatBlock value={stats.materialsCount} label="Materiales" dark />
+          <StatBlock
+            value={stats.daysWorked}
+            label="Días trabajados"
+            dark
+            valueClassName="text-brand-yellow"
+            className="col-span-2"
+          />
         </div>
       </div>
       <div>
@@ -284,7 +298,7 @@ const TEMPLATE_COMPONENTS = {
   D: TemplateD,
 }
 
-function ShareCardModal({ open, onClose, project, sections, materials }) {
+function ShareCardModal({ open, onClose, project, sections, materials, daysWorked }) {
   const [template, setTemplate] = useState('A')
   const [format, setFormat] = useState('vertical')
   const [isBusy, setIsBusy] = useState(false)
@@ -300,7 +314,7 @@ function ShareCardModal({ open, onClose, project, sections, materials }) {
     ? template
     : 'A'
   const activeFormat = FORMATS.find((f) => f.id === format)
-  const stats = getStats(project, sections, materials)
+  const stats = getStats(project, sections, materials, daysWorked)
   const TemplateComponent = TEMPLATE_COMPONENTS[activeTemplateId]
 
   const generateImage = async () => {
