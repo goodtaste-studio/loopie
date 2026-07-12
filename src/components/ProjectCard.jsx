@@ -30,7 +30,7 @@ function ProjectCard({ project, pieceTypes }) {
 
       <div className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold leading-snug text-ink">
+          <h3 className="font-display text-lg leading-snug text-ink">
             {project.name}
           </h3>
           <StatusBadge status={project.status} />
@@ -39,12 +39,12 @@ function ProjectCard({ project, pieceTypes }) {
         {(pieceTypeLabel || recipientLabel) && (
           <div className="flex flex-wrap gap-1.5">
             {pieceTypeLabel && (
-              <span className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink/60">
+              <span className="rounded-full border border-ink/15 bg-ink/10 px-2 py-0.5 text-[11px] font-medium text-ink/80">
                 {pieceTypeLabel}
               </span>
             )}
             {recipientLabel && (
-              <span className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink/60">
+              <span className="rounded-full border border-ink/15 bg-ink/10 px-2 py-0.5 text-[11px] font-medium text-ink/80">
                 {recipientLabel}
               </span>
             )}

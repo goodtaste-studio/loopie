@@ -48,7 +48,7 @@ function formatDate(dateString) {
 
 function Tag({ children }) {
   return (
-    <span className="rounded-full bg-ink/5 px-3 py-1 text-xs font-medium text-ink/60">
+    <span className="rounded-full border border-ink/15 bg-ink/10 px-3 py-1 text-xs font-medium text-ink/80">
       {children}
     </span>
   )
@@ -125,7 +125,7 @@ function CounterCard({
   numberClassName,
 }) {
   return (
-    <div className="rounded-2xl border border-ink/10 bg-white/50 p-6 text-center">
+    <div className="rounded-2xl border border-ink/10 bg-cream p-6 text-center">
       {section && <p className="text-sm text-ink/60">{section}</p>}
       <p className={`my-3 font-bold leading-none text-ink ${numberClassName}`}>
         {round}
@@ -588,7 +588,7 @@ function ProjectDetailPage({
               type="button"
               onClick={() => navigate(-1)}
               aria-label="Volver"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -609,7 +609,7 @@ function ProjectDetailPage({
                 type="button"
                 onClick={() => setEditOpen(true)}
                 aria-label="Editar proyecto"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
               >
                 <PencilIcon />
               </button>
@@ -618,7 +618,7 @@ function ProjectDetailPage({
                 type="button"
                 onClick={() => setShareOpen(true)}
                 aria-label="Compartir proyecto"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -640,7 +640,7 @@ function ProjectDetailPage({
                 type="button"
                 onClick={() => setDeleteOpen(true)}
                 aria-label="Eliminar proyecto"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white hover:text-brand-red"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white hover:text-brand-red"
               >
                 <TrashIcon />
               </button>
@@ -670,11 +670,13 @@ function ProjectDetailPage({
                 className="absolute inset-0 h-full w-full object-cover"
               />
             )}
-            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-cream via-cream/85 to-transparent p-3 pt-8">
-              <h1 className="text-base font-bold leading-tight text-ink">
+            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-3 pt-10">
+              <h1 className="font-display text-lg leading-tight text-white">
                 {project.name}
               </h1>
-              <StatusBadge status={project.status} />
+              <span className="shrink-0 rounded-full bg-cream/95 p-0.5">
+                <StatusBadge status={project.status} />
+              </span>
             </div>
           </div>
 

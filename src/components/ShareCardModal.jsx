@@ -47,12 +47,13 @@ function getStats(project, sections, materials, daysWorked) {
 
   return {
     craftTypeLabel: CRAFT_TYPE_META[project.craftType]?.label ?? '',
+    craftTypeAccent: CRAFT_TYPE_META[project.craftType]?.accent ?? 'text-brand-red',
     statusLabel: STATUS_META[project.status]?.label ?? '',
     totalRounds,
     sectionsCount: sections.length,
     materialsCount: materials.length,
     daysInProject,
-    daysWorked,
+    daysWorked: daysWorked ?? 0,
     startDateLabel: formatShortDate(startDate),
     endDateLabel: formatShortDate(endDate),
   }
@@ -83,43 +84,98 @@ function StatBlock({ value, label, dark, valueClassName, className }) {
   )
 }
 
+// Renderiza una grid de StatBlock, omitiendo los que tengan `hidden` (p. ej.
+// stats en 0 que no aportan nada). Los ítems `alwaysFull` van siempre en su
+// propia fila a ancho completo; el resto se auto-balancea en pares de 2
+// columnas, y si sobra uno impar, ese último ocupa la fila entera.
+function StatGrid({ items, className = 'grid-cols-2 gap-2.5' }) {
+  const regular = items.filter((item) => !item.hidden && !item.alwaysFull)
+  const full = items.filter((item) => !item.hidden && item.alwaysFull)
+  const lastRegularOdd = regular.length % 2 === 1
+
+  return (
+    <div className={`grid ${className}`}>
+      {regular.map((item, i) => (
+        <StatBlock
+          key={item.label}
+          value={item.value}
+          label={item.label}
+          dark={item.dark}
+          valueClassName={item.valueClassName}
+          className={
+            i === regular.length - 1 && lastRegularOdd ? 'col-span-2' : undefined
+          }
+        />
+      ))}
+      {full.map((item) => (
+        <StatBlock
+          key={item.label}
+          value={item.value}
+          label={item.label}
+          dark={item.dark}
+          valueClassName={item.valueClassName}
+          className="col-span-2"
+        />
+      ))}
+    </div>
+  )
+}
+
 function TemplateA({ project, stats }) {
   return (
-    <div className="flex h-full flex-col justify-between bg-ink p-5">
-      <div>
-        <div className="flex items-center justify-between">
-          <span className="text-[9px] uppercase tracking-[0.14em] text-white/30">
-            Loopie
-          </span>
-          <span className="text-[9px] font-semibold uppercase tracking-[0.08em] text-brand-red">
-            {stats.craftTypeLabel}
-          </span>
-        </div>
-        <p className="mb-5 mt-4 font-display text-2xl leading-[1.1] text-white">
+    <div className="flex h-full flex-col bg-ink p-5">
+      <div className="flex items-center justify-between">
+        <span className="text-[9px] uppercase tracking-[0.14em] text-white/30">
+          Loopie
+        </span>
+        <span
+          className={`text-[9px] font-semibold uppercase tracking-[0.08em] ${stats.craftTypeAccent}`}
+        >
+          {stats.craftTypeLabel}
+        </span>
+      </div>
+
+      <div className="flex flex-1 flex-col justify-center">
+        <p className="mb-6 font-display text-3xl leading-[1.1] text-white">
           {project.name}
         </p>
-        <div className="grid grid-cols-2 gap-2.5">
-          <StatBlock
-            value={`${project.progress}%`}
-            label="Progreso"
-            dark
-            valueClassName="text-brand-red"
-          />
-          <StatBlock value={stats.sectionsCount} label="Secciones" dark />
-          <StatBlock
-            value={stats.totalRounds}
-            label="Vueltas totales"
-            dark
-          />
-          <StatBlock value={stats.materialsCount} label="Materiales" dark />
-          <StatBlock
-            value={stats.daysWorked}
-            label="Días trabajados"
-            dark
-            className="col-span-2"
-          />
-        </div>
+        <StatGrid
+          className="grid-cols-2 gap-3"
+          items={[
+            {
+              value: `${project.progress}%`,
+              label: 'Progreso',
+              dark: true,
+              valueClassName: 'text-brand-red',
+            },
+            {
+              value: stats.sectionsCount,
+              label: 'Secciones',
+              dark: true,
+              hidden: stats.sectionsCount === 0,
+            },
+            {
+              value: stats.totalRounds,
+              label: 'Vueltas totales',
+              dark: true,
+              hidden: stats.totalRounds === 0,
+            },
+            {
+              value: stats.materialsCount,
+              label: 'Materiales',
+              dark: true,
+              hidden: stats.materialsCount === 0,
+            },
+            {
+              value: stats.daysWorked,
+              label: 'Días trabajados',
+              dark: true,
+              alwaysFull: true,
+            },
+          ]}
+        />
       </div>
+
       <div className="flex items-end justify-between">
         <div className="text-[10px] text-white/30">
           Iniciado <span className="text-white/60">{stats.startDateLabel}</span>
@@ -131,6 +187,20 @@ function TemplateA({ project, stats }) {
 }
 
 function TemplateB({ project, stats }) {
+  const items = [
+    {
+      value:
+        project.status === 'terminado' ? 'Terminado' : `${project.progress}%`,
+      label: project.status === 'terminado' ? 'Estado' : 'Progreso',
+    },
+    { value: stats.totalRounds, label: 'Vueltas', hidden: stats.totalRounds === 0 },
+    {
+      value: stats.sectionsCount,
+      label: 'Secciones',
+      hidden: stats.sectionsCount === 0,
+    },
+  ].filter((item) => !item.hidden)
+
   return (
     <div className="relative flex h-full flex-col justify-end overflow-hidden bg-[#3a3835]">
       {project.cover ? (
@@ -154,32 +224,21 @@ function TemplateB({ project, stats }) {
           {project.name}
         </p>
         <div className="flex">
-          <div className="mr-3 flex-1 border-r border-white/15 pr-3">
-            <div className="text-xl font-bold leading-none text-white">
-              {project.status === 'terminado'
-                ? 'Terminado'
-                : `${project.progress}%`}
+          {items.map((item, i) => (
+            <div
+              key={item.label}
+              className={`flex-1 ${
+                i < items.length - 1 ? 'mr-3 border-r border-white/15 pr-3' : ''
+              }`}
+            >
+              <div className="text-xl font-bold leading-none text-white">
+                {item.value}
+              </div>
+              <div className="mt-1 text-[9px] uppercase tracking-[0.06em] text-white/40">
+                {item.label}
+              </div>
             </div>
-            <div className="mt-1 text-[9px] uppercase tracking-[0.06em] text-white/40">
-              {project.status === 'terminado' ? 'Estado' : 'Progreso'}
-            </div>
-          </div>
-          <div className="mr-3 flex-1 border-r border-white/15 pr-3">
-            <div className="text-xl font-bold leading-none text-white">
-              {stats.totalRounds}
-            </div>
-            <div className="mt-1 text-[9px] uppercase tracking-[0.06em] text-white/40">
-              Vueltas
-            </div>
-          </div>
-          <div className="flex-1">
-            <div className="text-xl font-bold leading-none text-white">
-              {stats.sectionsCount}
-            </div>
-            <div className="mt-1 text-[9px] uppercase tracking-[0.06em] text-white/40">
-              Secciones
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     </div>
@@ -205,20 +264,30 @@ function TemplateC({ project, stats }) {
         <p className="mb-2 font-display text-[17px] leading-[1.2] text-ink">
           {project.name}
         </p>
-        <div className="grid flex-1 grid-cols-2 gap-1.5">
-          <StatBlock
-            value={
-              project.status === 'terminado'
-                ? 'Terminado'
-                : `${project.progress}%`
-            }
-            label={project.status === 'terminado' ? 'Estado' : 'Progreso'}
-            valueClassName="text-brand-red"
-          />
-          <StatBlock value={stats.totalRounds} label="Vueltas" />
-          <StatBlock value={stats.sectionsCount} label="Secciones" />
-          <StatBlock value={stats.daysWorked} label="Días trabajados" />
-        </div>
+        <StatGrid
+          className="flex-1 grid-cols-2 gap-1.5"
+          items={[
+            {
+              value:
+                project.status === 'terminado'
+                  ? 'Terminado'
+                  : `${project.progress}%`,
+              label: project.status === 'terminado' ? 'Estado' : 'Progreso',
+              valueClassName: 'text-brand-red',
+            },
+            {
+              value: stats.totalRounds,
+              label: 'Vueltas',
+              hidden: stats.totalRounds === 0,
+            },
+            {
+              value: stats.sectionsCount,
+              label: 'Secciones',
+              hidden: stats.sectionsCount === 0,
+            },
+            { value: stats.daysWorked, label: 'Días trabajados' },
+          ]}
+        />
         <p className="mt-1.5 shrink-0 text-right text-[9px] uppercase tracking-[0.1em] text-ink/30">
           Loopie
         </p>
@@ -243,28 +312,42 @@ function TemplateD({ project, stats }) {
         <p className="mb-5 mt-[18px] font-display text-2xl leading-[1.15] text-white">
           {project.name}
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          <StatBlock
-            value={stats.totalRounds}
-            label="Vueltas totales"
-            dark
-            valueClassName="text-brand-yellow"
-          />
-          <StatBlock value={stats.sectionsCount} label="Secciones" dark />
-          <StatBlock
-            value={`${stats.daysInProject}d`}
-            label="Días de proyecto"
-            dark
-          />
-          <StatBlock value={stats.materialsCount} label="Materiales" dark />
-          <StatBlock
-            value={stats.daysWorked}
-            label="Días trabajados"
-            dark
-            valueClassName="text-brand-yellow"
-            className="col-span-2"
-          />
-        </div>
+        <StatGrid
+          className="grid-cols-2 gap-2"
+          items={[
+            {
+              value: stats.totalRounds,
+              label: 'Vueltas totales',
+              dark: true,
+              valueClassName: 'text-brand-yellow',
+              hidden: stats.totalRounds === 0,
+            },
+            {
+              value: stats.sectionsCount,
+              label: 'Secciones',
+              dark: true,
+              hidden: stats.sectionsCount === 0,
+            },
+            {
+              value: `${stats.daysInProject}d`,
+              label: 'Días de proyecto',
+              dark: true,
+            },
+            {
+              value: stats.materialsCount,
+              label: 'Materiales',
+              dark: true,
+              hidden: stats.materialsCount === 0,
+            },
+            {
+              value: stats.daysWorked,
+              label: 'Días trabajados',
+              dark: true,
+              valueClassName: 'text-brand-yellow',
+              alwaysFull: true,
+            },
+          ]}
+        />
       </div>
       <div>
         <div className="mb-3 h-px bg-white/10" />

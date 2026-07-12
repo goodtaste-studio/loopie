@@ -12,6 +12,7 @@ function ProjectsPage({
   onRemovePieceType,
   userId,
   isAnonymous,
+  email,
 }) {
   const [selectedStatus, setSelectedStatus] = useState('todos')
   const [selectedRecipients, setSelectedRecipients] = useState([])
@@ -74,25 +75,36 @@ function ProjectsPage({
               </p>
             </div>
 
-            <Link
-              to="/cuenta"
-              aria-label="Cuenta"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
+            {!isAnonymous && email ? (
+              <Link
+                to="/cuenta"
+                aria-label="Cuenta"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-cobalt font-display text-lg text-cream transition hover:bg-brand-cobalt/90"
               >
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 20c0-3.3 3.6-6 8-6s8 2.7 8 6" />
-              </svg>
-            </Link>
+                {email[0].toUpperCase()}
+              </Link>
+            ) : (
+              <Link
+                to="/cuenta"
+                aria-label="Cuenta"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
+                  <circle cx="12" cy="12" r="7" />
+                  <path d="M5.5 9c3.2 1 9.8 1 13 0" />
+                  <path d="M5 14.5c3.8 1.4 10.2 1.4 14 0" />
+                </svg>
+              </Link>
+            )}
           </header>
 
           <div className="mb-8">

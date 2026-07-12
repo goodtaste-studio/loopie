@@ -31,9 +31,11 @@ export const RECIPIENT_META = {
 
 export const RECIPIENTS = Object.keys(RECIPIENT_META)
 
+// `accent` distingue visualmente crochet (rojo) de knitting (cobalto)
+// en los sitios donde el tipo se muestra como información de solo lectura.
 export const CRAFT_TYPE_META = {
-  crochet: { label: 'Crochet' },
-  knitting: { label: 'Knitting' },
+  crochet: { label: 'Crochet', accent: 'text-brand-red' },
+  knitting: { label: 'Knitting', accent: 'text-brand-cobalt' },
 }
 
 export const CRAFT_TYPES = Object.keys(CRAFT_TYPE_META)

@@ -20,7 +20,7 @@ function CenteredMessage({ children }) {
 
 function App() {
   const auth = useAuth()
-  const { userId, isAnonymous, loading: authLoading } = auth
+  const { userId, isAnonymous, email, loading: authLoading } = auth
   const { pieceTypes, addPieceType, removePieceType, loading: pieceTypesLoading } =
     usePieceTypes(userId)
   const {
@@ -66,6 +66,7 @@ function App() {
                 onRemovePieceType={removePieceType}
                 userId={userId}
                 isAnonymous={isAnonymous}
+                email={email}
               />
             )
           }
