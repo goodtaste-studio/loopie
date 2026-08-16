@@ -1,0 +1,707 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { getCategoryColor } from '../data/pieceTypes'
+import { fetchCounterSections, createCounterSection } from '../lib/api/counterSections'
+import BottomNav from '../components/BottomNav'
+import ProjectFormModal from '../components/ProjectFormModal'
+
+// Borrador del Contador libre (P3 · estado 2): solo la cuenta persiste
+// entre sesiones (no el historial de Deshacer, efímero como en el estado
+// 1) — se retoma sola al volver al tab "Contador" mientras no haya ningún
+// proyecto "en marcha". Con prefijo por userId para que un mismo
+// dispositivo no mezcle el borrador de dos cuentas distintas.
+const DRAFT_KEY_PREFIX = 'loopie:freeCounterDraft:'
+
+function loadDraft(userId) {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY_PREFIX + userId)
+    const n = raw != null ? parseInt(raw, 10) : NaN
+    return Number.isFinite(n) && n >= 0 ? n : 0
+  } catch {
+    return 0
+  }
+}
+
+function saveDraft(userId, value) {
+  try {
+    localStorage.setItem(DRAFT_KEY_PREFIX + userId, String(value))
+  } catch {
+    // localStorage no disponible (modo privado, cuota, etc.) — el borrador
+    // simplemente no sobrevive a un refresh, no es un error fatal.
+  }
+}
+
+function clearDraft(userId) {
+  try {
+    localStorage.removeItem(DRAFT_KEY_PREFIX + userId)
+  } catch {
+    // ver nota en saveDraft
+  }
+}
+
+// Heurística de pluralización (es): la unidad es texto libre elegido al
+// crear el proyecto (fila, cuadro, vuelta...) — no se guarda un plural
+// aparte. Todas las unidades del handoff terminan en vocal (+s); +es cubre
+// el caso general de una unidad terminada en consonante.
+function pluralize(unit) {
+  if (!unit) return ''
+  return /[aeiouáéíóú]$/i.test(unit) ? `${unit}s` : `${unit}es`
+}
+
+// Copy en minúscula para el subtítulo del Contador ("Jersey · en marcha"),
+// distinto del label de STATUS_V2 (chips de P1/P2, en mayúscula uppercase
+// vía CSS y con otra voz — "En progreso"). Solo para esta pantalla.
+const STATUS_WORD = {
+  sin_empezar: 'sin empezar',
+  en_progreso: 'en marcha',
+  pausado: 'en pausa',
+  terminado: 'terminado',
+  abandonado: 'abandonado',
+  archivado: 'archivado',
+}
+
+function BackIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
+      <polyline points="15 5 8 12 15 19" />
+    </svg>
+  )
+}
+
+function HistoryIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
+      <path d="M8 6h13" />
+      <path d="M8 12h13" />
+      <path d="M8 18h13" />
+      <path d="M3 6h.01" />
+      <path d="M3 12h.01" />
+      <path d="M3 18h.01" />
+    </svg>
+  )
+}
+
+function UndoIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-[13px] w-[13px]">
+      <path d="M9 7 4 12l5 5" />
+      <path d="M4 12h11a5 5 0 0 1 0 10h-1" />
+    </svg>
+  )
+}
+
+function ResetIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-[13px] w-[13px]">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  )
+}
+
+function SaveIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[15px] w-[15px]">
+      <path d="M5 3h11l3 3v15l-7-4-7 4Z" />
+      <path d="M9 3v6h6" />
+    </svg>
+  )
+}
+
+function CheckIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+      <polyline points="4 12 10 18 20 6" />
+    </svg>
+  )
+}
+
+// Mismo icono que "Empezar a contar" en P2 (sin_empezar) — diana/objetivo,
+// coherente con la voz "cuenta a tu aire" del conteo libre.
+function FreeIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[13px] w-[13px]">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8.5v7" />
+      <path d="M8.5 12h7" />
+    </svg>
+  )
+}
+
+function BookmarkIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+      <path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z" />
+    </svg>
+  )
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px] shrink-0">
+      <polyline points="9 5 16 12 9 19" />
+    </svg>
+  )
+}
+
+function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
+  const pieceType = pieceTypes.find((pt) => pt.id === project.pieceType)
+  const categoryColor = getCategoryColor(pieceType)
+  const accentBg = categoryColor ? categoryColor.bg : 'bg-ink'
+
+  const [current, setCurrent] = useState(project.currentCount ?? 0)
+  const [sectionStart, setSectionStart] = useState(project.sectionStart ?? 0)
+  const [history, setHistory] = useState([])
+  const [sections, setSections] = useState([])
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [toast, setToast] = useState(null)
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
+  const toastTimerRef = useRef(null)
+
+  useEffect(() => {
+    setCurrent(project.currentCount ?? 0)
+    setSectionStart(project.sectionStart ?? 0)
+    setHistory([])
+    fetchCounterSections(project.id).then(setSections).catch(console.error)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id])
+
+  const showToast = (msg) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    setToast(msg)
+    toastTimerRef.current = setTimeout(() => setToast(null), 2600)
+  }
+
+  const hasTarget = Boolean(project.targetCount)
+  const pct = hasTarget ? Math.min(100, Math.round((current / project.targetCount) * 100)) : 0
+  const restante = hasTarget ? Math.max(0, project.targetCount - current) : 0
+  const unit = project.unitLabel || 'fila'
+  const unitPlural = pluralize(unit)
+
+  // Guardado implícito: cada +1/−1 persiste al instante, sin esperar
+  // confirmación (igual que el contador anterior) — la app tolera esta
+  // latencia de red por toque, no hace falta optimizar aquí.
+  const persist = (updates) => {
+    onUpdateProject(project.id, updates).catch(console.error)
+  }
+
+  const inc = () => {
+    setHistory((prev) => [...prev, { current, sectionStart }])
+    const next = hasTarget ? Math.min(project.targetCount, current + 1) : current + 1
+    setCurrent(next)
+    persist({ currentCount: next })
+  }
+
+  const dec = () => {
+    setHistory((prev) => [...prev, { current, sectionStart }])
+    const next = Math.max(0, current - 1)
+    setCurrent(next)
+    persist({ currentCount: next })
+  }
+
+  const undo = () => {
+    if (history.length === 0) return
+    const last = history[history.length - 1]
+    setHistory((prev) => prev.slice(0, -1))
+    setCurrent(last.current)
+    setSectionStart(last.sectionStart)
+    persist({ currentCount: last.current, sectionStart: last.sectionStart })
+  }
+
+  // Ajuste de seguridad (no viene del handoff): Reiniciar pone a 0 una
+  // cuenta que ahora alimenta el progreso real del proyecto — un toque
+  // accidental podría resetear visualmente el avance. Se pide confirmación
+  // explícita antes de ejecutar, aunque la acción sea deshacible con
+  // "Deshacer" después.
+  const confirmReset = () => {
+    setHistory((prev) => [...prev, { current, sectionStart }])
+    setResetConfirmOpen(false)
+    setCurrent(0)
+    setSectionStart(0)
+    persist({ currentCount: 0, sectionStart: 0 })
+    showToast('Contador reiniciado a 0')
+  }
+
+  const saveSection = async () => {
+    if (current <= sectionStart) {
+      showToast('Cuenta algo antes de guardar el tramo')
+      return
+    }
+    const created = await createCounterSection(project.id, { from: sectionStart, to: current })
+    setSections((prev) => [...prev, created])
+    setSectionStart(current)
+    persist({ sectionStart: current })
+    showToast('Sección guardada')
+  }
+
+  const sectionsCount = sections.length
+  const summary = sectionsCount
+    ? `${sectionsCount} ${sectionsCount === 1 ? 'sección guardada' : 'secciones guardadas'} · toca para ver`
+    : 'Guarda un tramo cuando termines una parte'
+
+  return (
+    <div className="brand-v2 relative flex min-h-screen flex-col overflow-hidden bg-bone">
+      <div className="flex shrink-0 items-center justify-between px-5 pt-4">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Volver"
+          className="flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-ink/[0.06] text-ink"
+        >
+          <BackIcon />
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-[3px] px-2 text-center">
+          <span className="min-w-0 truncate font-journal text-base font-semibold text-ink">{project.name}</span>
+          <span className="inline-flex items-center gap-1.5 font-ui text-[9px] font-bold uppercase tracking-[0.14em] text-ink-2">
+            <span className={`h-[5px] w-[5px] shrink-0 rounded-full ${accentBg}`} />
+            {pieceType?.label ? `${pieceType.label} · ` : ''}
+            {STATUS_WORD[project.status] ?? project.status}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          aria-label="Historial de secciones"
+          className="relative flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-ink/[0.06] text-ink"
+        >
+          <HistoryIcon />
+          {sectionsCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 font-ui text-[9px] font-bold text-lime">
+              {sectionsCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8">
+        <div className="font-ui text-[11px] uppercase tracking-[0.42em] text-ink-3">{unit}</div>
+        <div key={current} className="animate-counter-pop my-1 font-journal text-[150px] font-medium leading-[0.86] tracking-[-0.03em] text-ink">
+          {current}
+        </div>
+        {hasTarget && (
+          <>
+            <div className="font-journal text-[19px] italic text-muted">
+              de {project.targetCount} {unitPlural}
+            </div>
+            <div className="my-[22px] h-[5px] w-[220px] overflow-hidden rounded-[4px] bg-ink/10">
+              <div
+                className={`h-full rounded-[4px] transition-[width] duration-300 ${accentBg}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <div className="font-ui text-xs text-ink-2">
+              <b className="font-bold text-ink">{pct}%</b> · quedan {restante} {unitPlural}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-3.5 px-[22px] pb-3 pt-[18px]">
+        <button
+          type="button"
+          onClick={dec}
+          aria-label={`Restar 1 ${unit}`}
+          className="flex h-[70px] w-[70px] shrink-0 flex-col items-center justify-center rounded-[22px] border-[1.5px] border-ink/[0.18] bg-surface shadow-[0_3px_10px_rgba(58,52,46,0.06)] transition active:scale-[0.96]"
+        >
+          <span className="font-ui text-[30px] font-bold leading-[0.7] text-ink">−</span>
+          <span className="mt-[5px] font-ui text-[8px] uppercase tracking-[0.1em] text-ink-2">1 {unit}</span>
+        </button>
+        <button
+          type="button"
+          onClick={inc}
+          aria-label={`Sumar 1 ${unit}`}
+          className="flex h-[70px] flex-1 items-center justify-center gap-3.5 rounded-[22px] bg-ink shadow-[0_10px_26px_rgba(58,52,46,0.28)] transition active:scale-[0.98]"
+        >
+          <span className="font-journal text-[42px] font-semibold leading-[0.7] text-lime">+1</span>
+          <span className="font-ui text-[11px] uppercase tracking-[0.18em] text-lime/[0.82]">{unit}</span>
+        </button>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-center gap-3.5 pb-2 font-ui text-[10.5px] text-ink-3">
+        <button
+          type="button"
+          onClick={undo}
+          className={`inline-flex items-center gap-1.5 transition-opacity duration-200 ${history.length ? 'opacity-100' : 'opacity-30'}`}
+        >
+          <UndoIcon />
+          Deshacer
+        </button>
+        <span className="opacity-50">·</span>
+        <button type="button" onClick={() => setResetConfirmOpen(true)} className="inline-flex items-center gap-1.5">
+          <ResetIcon />
+          Reiniciar
+        </button>
+      </div>
+
+      <div className="shrink-0 px-[22px] pb-[22px]">
+        <button
+          type="button"
+          onClick={saveSection}
+          className="flex w-full items-center justify-center gap-[9px] rounded-2xl border-[1.5px] border-ink/[0.18] py-[13px] font-ui text-[12.5px] font-bold uppercase tracking-[0.06em] text-ink transition active:scale-[0.98]"
+        >
+          <SaveIcon />
+          Guardar sección
+        </button>
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          className="mt-2.5 block w-full text-center font-ui text-[10.5px] text-ink-3"
+        >
+          {summary}
+        </button>
+      </div>
+
+      {toast && (
+        <div className="animate-counter-toast fixed bottom-[210px] left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-2xl bg-ink px-[17px] py-[13px] font-ui text-[13px] text-[#F3EFE4] shadow-[0_12px_30px_rgba(58,52,46,0.32)]">
+          <CheckIcon />
+          {toast}
+        </div>
+      )}
+
+      {sheetOpen && (
+        <div className="fixed inset-0 z-[70]">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setSheetOpen(false)} />
+          <div className="animate-counter-sheet absolute inset-x-0 bottom-0 max-h-[80%] overflow-y-auto rounded-t-[26px] bg-bone px-[22px] pb-7 pt-2.5 shadow-[0_-12px_40px_rgba(58,52,46,0.25)]">
+            <div className="mx-auto mb-4 h-[5px] w-10 rounded-full bg-ink/[0.18]" />
+            <div className="mb-4 flex items-baseline justify-between gap-3">
+              <span className="font-journal text-[22px] font-semibold text-ink">Secciones</span>
+              <span className="min-w-0 truncate font-ui text-[11px] text-ink-2">{project.name}</span>
+            </div>
+
+            <div className="mb-3 flex items-center gap-[13px] rounded-2xl border-[1.5px] border-dashed border-ink/[0.18] bg-surface p-[14px_16px]">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${categoryColor ? categoryColor.tag : 'bg-ink/10'}`}>
+                <span className={`h-[9px] w-[9px] rounded-full ${accentBg}`} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-ui text-[9.5px] uppercase tracking-[0.12em] text-ink-2">En curso</div>
+                <div className="font-journal text-[17px] font-semibold text-ink">
+                  {sectionStart}–{current}
+                </div>
+              </div>
+              <span className="shrink-0 font-journal text-xl font-semibold text-ink">
+                +{Math.max(0, current - sectionStart)}
+              </span>
+            </div>
+
+            {sections.length === 0 ? (
+              <p className="py-[18px] text-center font-journal text-[15px] italic text-muted">
+                Aún no has guardado ninguna sección
+              </p>
+            ) : (
+              <ul>
+                {[...sections].reverse().map((sec, i) => {
+                  const n = sections.length - i
+                  return (
+                    <li
+                      key={sec.id}
+                      className="mb-2.5 flex items-center gap-[13px] rounded-2xl bg-surface p-[14px_16px] shadow-[0_3px_12px_rgba(58,52,46,0.05)]"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink/[0.06] font-journal text-base font-semibold text-ink">
+                        {n}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-ui text-[9.5px] uppercase tracking-[0.12em] text-ink-2">Sección {n}</div>
+                        <div className="font-journal text-[17px] font-semibold text-ink">
+                          {sec.from}–{sec.to}
+                        </div>
+                      </div>
+                      <span className="shrink-0 font-journal text-xl font-semibold text-ink">+{sec.to - sec.from}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+
+            <button
+              type="button"
+              onClick={saveSection}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-[15px] font-ui text-sm font-bold text-lime transition active:scale-[0.98]"
+            >
+              Guardar sección actual
+            </button>
+          </div>
+        </div>
+      )}
+
+      {resetConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => setResetConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-[320px] rounded-2xl bg-bone p-5 text-center shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="font-journal text-lg font-semibold text-ink">¿Reiniciar el contador a 0?</p>
+            <p className="mt-1.5 font-ui text-sm text-ink-2">
+              {current > 0
+                ? `Vas a poner a 0 los ${current} ${unitPlural} contados — puedes deshacerlo después con "Deshacer".`
+                : 'El contador ya está en 0.'}
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={confirmReset}
+                className="rounded-full bg-ink py-2.5 font-ui text-sm font-bold text-lime transition active:scale-[0.98]"
+              >
+                Sí, reiniciar
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetConfirmOpen(false)}
+                className="py-2 font-ui text-sm font-medium text-ink-2"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FreeCounter({ userId, projects, pieceTypes, onAddProject, onAddPieceType, onRemovePieceType, onUpdatePieceTypeColor, onReassignPieceType, navigate }) {
+  const [current, setCurrent] = useState(() => loadDraft(userId))
+  const [history, setHistory] = useState([])
+  const [toast, setToast] = useState(null)
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
+  const toastTimerRef = useRef(null)
+
+  const showToast = (msg) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    setToast(msg)
+    toastTimerRef.current = setTimeout(() => setToast(null), 2600)
+  }
+
+  const inc = () => {
+    setHistory((prev) => [...prev, current])
+    const next = current + 1
+    setCurrent(next)
+    saveDraft(userId, next)
+  }
+
+  const dec = () => {
+    setHistory((prev) => [...prev, current])
+    const next = Math.max(0, current - 1)
+    setCurrent(next)
+    saveDraft(userId, next)
+  }
+
+  const undo = () => {
+    if (history.length === 0) return
+    const last = history[history.length - 1]
+    setHistory((prev) => prev.slice(0, -1))
+    setCurrent(last)
+    saveDraft(userId, last)
+  }
+
+  const confirmReset = () => {
+    setHistory((prev) => [...prev, current])
+    setResetConfirmOpen(false)
+    setCurrent(0)
+    saveDraft(userId, 0)
+    showToast('Contador reiniciado a 0')
+  }
+
+  const handleCreateProject = async (payload) => {
+    const created = await onAddProject(payload)
+    clearDraft(userId)
+    setSaveOpen(false)
+    navigate(`/contador/${created.id}`)
+  }
+
+  return (
+    <div className="brand-v2 relative flex min-h-screen flex-col bg-bone">
+      <div className="flex shrink-0 items-center justify-center px-5 pt-4">
+        <span className="inline-flex items-center gap-2 rounded-full bg-ink/[0.06] px-3.5 py-[7px] font-ui text-[10px] font-bold uppercase tracking-[0.16em] text-ink-2">
+          <FreeIcon />
+          Conteo libre
+        </span>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8">
+        <div className="font-ui text-[11px] uppercase tracking-[0.42em] text-ink-3">fila</div>
+        <div key={current} className="animate-counter-pop my-1 mb-2.5 font-journal text-[164px] font-medium leading-[0.86] tracking-[-0.03em] text-ink">
+          {current}
+        </div>
+        <p className="max-w-[250px] text-center font-journal text-[18px] italic leading-[1.35] text-muted">
+          Sin proyecto todavía — cuenta a tu aire
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setSaveOpen(true)}
+        className="mx-[22px] mb-1 flex shrink-0 items-center gap-3.5 rounded-[20px] bg-surface p-4 text-left shadow-[0_4px_16px_rgba(58,52,46,0.08)] transition active:scale-[0.98]"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-lime text-ink">
+          <BookmarkIcon />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-journal text-[17px] font-semibold leading-tight text-ink">Guardar como proyecto</div>
+          <div className="mt-0.5 font-ui text-[11.5px] text-ink-2">Ponle nombre y objetivo cuando quieras</div>
+        </div>
+        <span className="text-muted">
+          <ChevronRightIcon />
+        </span>
+      </button>
+
+      <div className="flex shrink-0 items-center gap-3.5 px-[22px] pb-2.5 pt-3.5">
+        <button
+          type="button"
+          onClick={dec}
+          aria-label="Restar 1 fila"
+          className="flex h-[70px] w-[70px] shrink-0 flex-col items-center justify-center rounded-[22px] border-[1.5px] border-ink/[0.18] bg-surface shadow-[0_3px_10px_rgba(58,52,46,0.06)] transition active:scale-[0.96]"
+        >
+          <span className="font-ui text-[30px] font-bold leading-[0.7] text-ink">−</span>
+          <span className="mt-[5px] font-ui text-[8px] uppercase tracking-[0.1em] text-ink-2">1 fila</span>
+        </button>
+        <button
+          type="button"
+          onClick={inc}
+          aria-label="Sumar 1 fila"
+          className="flex h-[70px] flex-1 items-center justify-center gap-3.5 rounded-[22px] bg-ink shadow-[0_10px_26px_rgba(58,52,46,0.28)] transition active:scale-[0.98]"
+        >
+          <span className="font-journal text-[42px] font-semibold leading-[0.7] text-lime">+1</span>
+          <span className="font-ui text-[11px] uppercase tracking-[0.18em] text-lime/[0.82]">fila</span>
+        </button>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-center gap-3.5 pb-3.5 font-ui text-[10.5px] text-ink-3">
+        <button
+          type="button"
+          onClick={undo}
+          className={`inline-flex items-center gap-1.5 transition-opacity duration-200 ${history.length ? 'opacity-100' : 'opacity-30'}`}
+        >
+          <UndoIcon />
+          Deshacer
+        </button>
+        <span className="opacity-50">·</span>
+        <button type="button" onClick={() => setResetConfirmOpen(true)} className="inline-flex items-center gap-1.5">
+          <ResetIcon />
+          Reiniciar
+        </button>
+      </div>
+
+      <BottomNav active="contador" />
+
+      {toast && (
+        <div className="animate-counter-toast fixed bottom-[240px] left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-2xl bg-ink px-[17px] py-[13px] font-ui text-[13px] text-[#F3EFE4] shadow-[0_12px_30px_rgba(58,52,46,0.32)]">
+          <CheckIcon />
+          {toast}
+        </div>
+      )}
+
+      <ProjectFormModal
+        open={saveOpen}
+        onClose={() => setSaveOpen(false)}
+        onSave={handleCreateProject}
+        project={null}
+        userId={userId}
+        pieceTypes={pieceTypes}
+        onAddPieceType={onAddPieceType}
+        onRemovePieceType={onRemovePieceType}
+        onUpdatePieceTypeColor={onUpdatePieceTypeColor}
+        onReassignPieceType={onReassignPieceType}
+        projects={projects}
+        startFromCount={current}
+      />
+
+      {resetConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => setResetConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-[320px] rounded-2xl bg-bone p-5 text-center shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="font-journal text-lg font-semibold text-ink">¿Reiniciar el contador a 0?</p>
+            <p className="mt-1.5 font-ui text-sm text-ink-2">
+              {current > 0
+                ? `Vas a poner a 0 las ${current} filas contadas — puedes deshacerlo después con "Deshacer".`
+                : 'El contador ya está en 0.'}
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={confirmReset}
+                className="rounded-full bg-ink py-2.5 font-ui text-sm font-bold text-lime transition active:scale-[0.98]"
+              >
+                Sí, reiniciar
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetConfirmOpen(false)}
+                className="py-2 font-ui text-sm font-medium text-ink-2"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CounterPage({
+  projects,
+  pieceTypes,
+  userId,
+  onUpdateProject,
+  onAddProject,
+  onAddPieceType,
+  onRemovePieceType,
+  onUpdatePieceTypeColor,
+  onReassignPieceType,
+}) {
+  const { id } = useParams()
+  const navigate = useNavigate()
+
+  const project = id
+    ? projects.find((p) => p.id === id)
+    : [...projects]
+        .filter((p) => p.status === 'en_progreso')
+        .sort((a, b) => new Date(b.lastActivityAt) - new Date(a.lastActivityAt))[0]
+
+  if (id && !project) {
+    return (
+      <div className="brand-v2 flex min-h-screen flex-col items-center justify-center gap-3 bg-bone px-4 text-center">
+        <p className="text-ink/60">No se encontró el proyecto.</p>
+        <button type="button" onClick={() => navigate('/')} className="text-sm font-bold text-cobalt hover:underline">
+          Volver a mis proyectos
+        </button>
+      </div>
+    )
+  }
+
+  if (!project) {
+    return (
+      <FreeCounter
+        userId={userId}
+        projects={projects}
+        pieceTypes={pieceTypes}
+        onAddProject={onAddProject}
+        onAddPieceType={onAddPieceType}
+        onRemovePieceType={onRemovePieceType}
+        onUpdatePieceTypeColor={onUpdatePieceTypeColor}
+        onReassignPieceType={onReassignPieceType}
+        navigate={navigate}
+      />
+    )
+  }
+
+  return (
+    <ProjectCounter
+      project={project}
+      pieceTypes={pieceTypes}
+      onUpdateProject={onUpdateProject}
+      onBack={() => navigate(id ? `/proyectos/${id}` : '/')}
+    />
+  )
+}
+
+export default CounterPage

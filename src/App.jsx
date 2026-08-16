@@ -1,33 +1,74 @@
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
+import ProjectWorkspacePage from './pages/ProjectWorkspacePage'
+import CounterPage from './pages/CounterPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import SuccessPage from './pages/SuccessPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import AccountPage from './pages/AccountPage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
 import { useAuth } from './hooks/useAuth'
 import { usePieceTypes } from './hooks/usePieceTypes'
 import { useProjects } from './hooks/useProjects'
 
 function CenteredMessage({ children }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-cream px-4 text-center">
-      <p className="text-sm text-ink/60">{children}</p>
+    <div className="brand-v2 flex min-h-screen flex-col items-center justify-center gap-5 bg-bone px-4 text-center">
+      <span className="font-signature text-[33px] font-semibold leading-none tracking-[-0.02em] text-ink">
+        loopie
+      </span>
+      <span className="h-9 w-9 shrink-0 animate-spin rounded-full border-[3px] border-ink/30 border-t-ink" />
+      {children && <p className="font-ui text-sm text-ink/60">{children}</p>}
     </div>
   )
 }
 
+// Loopie es "guest-first": llegar sin sesión NUNCA debe forzar la pantalla
+// de Login — arranca sesión anónima sola y aterriza directo en la lista de
+// proyectos (vacía). Login/Registro solo se alcanzan navegando a ellos a
+// propósito (banner de invitada, pie de página), nunca como puerta
+// obligatoria. Deliberadamente NO se usa a nivel global de <App>: solo
+// envuelve las rutas que de verdad necesitan una sesión para renderizar
+// (lista y detalle de proyecto) — /login, /registro y /exito deben quedar
+// libres de este auto-arranque, o perderían sentido como pantallas a las
+// que se navega explícitamente.
+function RequireSession({ auth, children }) {
+  const { userId, loading, continueAsGuest } = auth
+  const [starting, setStarting] = useState(false)
+
+  useEffect(() => {
+    if (!loading && !userId && !starting) {
+      setStarting(true)
+      continueAsGuest().finally(() => setStarting(false))
+    }
+  }, [loading, userId, starting, continueAsGuest])
+
+  if (loading || !userId) {
+    return <CenteredMessage>Cargando...</CenteredMessage>
+  }
+  return children
+}
+
 function App() {
   const auth = useAuth()
-  const { userId, isAnonymous, email, loading: authLoading } = auth
-  const { pieceTypes, addPieceType, removePieceType, loading: pieceTypesLoading } =
-    usePieceTypes(userId)
+  const { userId, isAnonymous, loading: authLoading } = auth
+  const {
+    pieceTypes,
+    addPieceType,
+    removePieceType,
+    updatePieceTypeColor,
+    loading: pieceTypesLoading,
+  } = usePieceTypes(userId)
   const {
     projects,
     addProject,
     updateProject,
     deleteProject,
+    reassignPieceType,
     loading: projectsLoading,
   } = useProjects(userId)
 
@@ -41,7 +82,20 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage auth={auth} />} />
-        <Route path="/registro" element={<RegisterPage auth={auth} />} />
+        <Route
+          path="/registro"
+          element={<RegisterPage auth={auth} projects={projects} />}
+        />
+        <Route
+          path="/exito"
+          element={
+            !userId ? (
+              <Navigate to="/" replace />
+            ) : (
+              <SuccessPage projects={projects} />
+            )
+          }
+        />
         <Route
           path="/recuperar-contrasena"
           element={<ForgotPasswordPage auth={auth} />}
@@ -53,42 +107,103 @@ function App() {
         <Route
           path="/"
           element={
-            !userId ? (
-              <Navigate to="/login" replace />
-            ) : dataLoading ? (
-              <CenteredMessage>Cargando...</CenteredMessage>
-            ) : (
-              <ProjectsPage
-                projects={projects}
-                onAddProject={addProject}
-                pieceTypes={pieceTypes}
-                onAddPieceType={addPieceType}
-                onRemovePieceType={removePieceType}
-                userId={userId}
-                isAnonymous={isAnonymous}
-                email={email}
-              />
-            )
+            <RequireSession auth={auth}>
+              {dataLoading ? (
+                <CenteredMessage>Cargando...</CenteredMessage>
+              ) : (
+                <ProjectsPage
+                  projects={projects}
+                  onAddProject={addProject}
+                  onUpdateProject={updateProject}
+                  pieceTypes={pieceTypes}
+                  onAddPieceType={addPieceType}
+                  onRemovePieceType={removePieceType}
+                  onUpdatePieceTypeColor={updatePieceTypeColor}
+                  onReassignPieceType={reassignPieceType}
+                  userId={userId}
+                  isAnonymous={isAnonymous}
+                />
+              )}
+            </RequireSession>
           }
         />
         <Route
           path="/proyectos/:id"
           element={
-            !userId ? (
-              <Navigate to="/login" replace />
-            ) : dataLoading ? (
-              <CenteredMessage>Cargando...</CenteredMessage>
-            ) : (
-              <ProjectDetailPage
-                projects={projects}
-                onUpdateProject={updateProject}
-                onDeleteProject={deleteProject}
-                pieceTypes={pieceTypes}
-                onAddPieceType={addPieceType}
-                onRemovePieceType={removePieceType}
-                userId={userId}
-              />
-            )
+            <RequireSession auth={auth}>
+              {dataLoading ? (
+                <CenteredMessage>Cargando...</CenteredMessage>
+              ) : (
+                <ProjectDetailPage
+                  projects={projects}
+                  onAddProject={addProject}
+                  onUpdateProject={updateProject}
+                  onDeleteProject={deleteProject}
+                  pieceTypes={pieceTypes}
+                  onAddPieceType={addPieceType}
+                  onRemovePieceType={removePieceType}
+                  onUpdatePieceTypeColor={updatePieceTypeColor}
+                  onReassignPieceType={reassignPieceType}
+                  userId={userId}
+                />
+              )}
+            </RequireSession>
+          }
+        />
+        <Route
+          path="/proyectos/:id/actividad"
+          element={
+            <RequireSession auth={auth}>
+              {dataLoading ? (
+                <CenteredMessage>Cargando...</CenteredMessage>
+              ) : (
+                <ProjectWorkspacePage projects={projects} />
+              )}
+            </RequireSession>
+          }
+        />
+        <Route
+          path="/contador"
+          element={
+            <RequireSession auth={auth}>
+              {dataLoading ? (
+                <CenteredMessage>Cargando...</CenteredMessage>
+              ) : (
+                <CounterPage
+                  projects={projects}
+                  pieceTypes={pieceTypes}
+                  userId={userId}
+                  onUpdateProject={updateProject}
+                  onAddProject={addProject}
+                  onAddPieceType={addPieceType}
+                  onRemovePieceType={removePieceType}
+                  onUpdatePieceTypeColor={updatePieceTypeColor}
+                  onReassignPieceType={reassignPieceType}
+                />
+              )}
+            </RequireSession>
+          }
+        />
+        <Route
+          path="/contador/:id"
+          element={
+            <RequireSession auth={auth}>
+              {dataLoading ? (
+                <CenteredMessage>Cargando...</CenteredMessage>
+              ) : (
+                <CounterPage
+                  projects={projects}
+                  pieceTypes={pieceTypes}
+                  userId={userId}
+                  onUpdateProject={updateProject}
+                  onAddProject={addProject}
+                  onAddPieceType={addPieceType}
+                  onRemovePieceType={removePieceType}
+                  onUpdatePieceTypeColor={updatePieceTypeColor}
+                  onReassignPieceType={reassignPieceType}
+                />
+              )}
+            </RequireSession>
           }
         />
         <Route
@@ -99,6 +214,12 @@ function App() {
             ) : (
               <AccountPage auth={auth} projectsCount={projects.length} />
             )
+          }
+        />
+        <Route
+          path="/cuenta/cambiar-contrasena"
+          element={
+            !userId ? <Navigate to="/login" replace /> : <ChangePasswordPage auth={auth} />
           }
         />
       </Routes>

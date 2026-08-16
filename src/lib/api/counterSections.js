@@ -1,10 +1,13 @@
 import { supabase } from '../supabaseClient'
 
+// Checkpoints "Guardar sección" del Contador (P3): cada fila es un tramo
+// cerrado {from, to} sobre la cuenta continua de projects.currentCount —
+// no contadores independientes, ver nota en supabase/schema.sql.
 function fromRow(row) {
   return {
     id: row.id,
-    name: row.name,
-    rounds: row.row_count,
+    from: row.from_count,
+    to: row.to_count,
     createdAt: row.created_at,
   }
 }
@@ -19,31 +22,12 @@ export async function fetchCounterSections(projectId) {
   return data.map(fromRow)
 }
 
-export async function createCounterSection(projectId, { name, rounds = 0 }) {
+export async function createCounterSection(projectId, { from, to }) {
   const { data, error } = await supabase
     .from('counter_sections')
-    .insert({ project_id: projectId, name, row_count: rounds })
+    .insert({ project_id: projectId, from_count: from, to_count: to })
     .select()
     .single()
   if (error) throw error
   return fromRow(data)
-}
-
-export async function updateCounterSection(id, updates) {
-  const payload = {}
-  if (updates.name !== undefined) payload.name = updates.name
-  if (updates.rounds !== undefined) payload.row_count = updates.rounds
-  const { data, error } = await supabase
-    .from('counter_sections')
-    .update(payload)
-    .eq('id', id)
-    .select()
-    .single()
-  if (error) throw error
-  return fromRow(data)
-}
-
-export async function deleteCounterSection(id) {
-  const { error } = await supabase.from('counter_sections').delete().eq('id', id)
-  if (error) throw error
 }
