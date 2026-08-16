@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toPng } from 'html-to-image'
-import { CRAFT_TYPE_META, STATUS_META } from '../data/projects'
+import { CRAFT_TYPE_META } from '../data/projects'
+import { getCategoryColor } from '../data/pieceTypes'
+import { STATUS_V2, StatusIcon } from './StatusBadge'
 
 const TEMPLATES = [
   { id: 'A', label: 'A · Journey' },
@@ -30,8 +32,7 @@ function formatShortDate(date) {
     .replace('.', '')
 }
 
-function getStats(project, sections, materials, daysWorked) {
-  const totalRounds = sections.reduce((sum, s) => sum + s.rounds, 0)
+function getStats(project, sections, materials, daysWorked, categoryColor) {
   const startDate = project.createdAt
     ? new Date(`${project.createdAt}T00:00:00`)
     : null
@@ -45,11 +46,27 @@ function getStats(project, sections, materials, daysWorked) {
       )
     : 0
 
+  // Progreso real = cuenta continua del proyecto (Contador · P3) / objetivo
+  // — no `project.progress` (campo manual antiguo, ya eliminado). Sin
+  // target no hay % que calcular: se muestra el conteo en bruto en vez de
+  // fabricar un 0% (mismo criterio que P1 y P2). `totalRounds` es el mismo
+  // número: bajo el modelo de checkpoints la cuenta nunca se reinicia al
+  // guardar una sección, así que "vueltas totales" y "conteo actual" son
+  // el mismo dato.
+  const currentCount = project.currentCount ?? 0
+  const hasTarget = Boolean(project.targetCount)
+  const progressLabel = hasTarget
+    ? `${Math.min(100, Math.round((currentCount / project.targetCount) * 100))}%`
+    : `${currentCount}`
+
   return {
     craftTypeLabel: CRAFT_TYPE_META[project.craftType]?.label ?? '',
-    craftTypeAccent: CRAFT_TYPE_META[project.craftType]?.accent ?? 'text-brand-red',
-    statusLabel: STATUS_META[project.status]?.label ?? '',
-    totalRounds,
+    // Dato "protagonista" de cada plantilla (regla 2 de design-tokens.css):
+    // color de categoría si el tipo de pieza tiene uno asignado, si no lima.
+    heroAccent: categoryColor?.hueText ?? 'text-lime',
+    statusLabel: STATUS_V2[project.status]?.label ?? '',
+    progressLabel,
+    totalRounds: currentCount,
     sectionsCount: sections.length,
     materialsCount: materials.length,
     daysInProject,
@@ -59,22 +76,23 @@ function getStats(project, sections, materials, daysWorked) {
   }
 }
 
-function StatBlock({ value, label, dark, valueClassName, className }) {
+function StatBlock({ value, label, dark, valueClassName, className, icon }) {
   return (
     <div
       className={`flex flex-col justify-center rounded-[10px] p-3 ${
-        dark ? 'bg-white/[0.06]' : 'border border-black/5 bg-cream'
+        dark ? 'bg-white/[0.06]' : 'border border-ink/10 bg-white'
       } ${className ?? ''}`}
     >
       <div
-        className={`text-[22px] font-bold leading-none ${
+        className={`flex items-center gap-1.5 text-[22px] font-bold leading-none ${
           valueClassName ?? (dark ? 'text-white' : 'text-ink')
         }`}
       >
+        {icon && <StatusIcon icon={icon} className="h-[18px] w-[18px]" />}
         {value}
       </div>
       <div
-        className={`mt-1 text-[9px] uppercase tracking-[0.08em] ${
+        className={`mt-1 font-ui text-[9px] font-bold uppercase tracking-[0.08em] ${
           dark ? 'text-white/35' : 'text-ink/40'
         }`}
       >
@@ -102,6 +120,7 @@ function StatGrid({ items, className = 'grid-cols-2 gap-2.5' }) {
           label={item.label}
           dark={item.dark}
           valueClassName={item.valueClassName}
+          icon={item.icon}
           className={
             i === regular.length - 1 && lastRegularOdd ? 'col-span-2' : undefined
           }
@@ -114,6 +133,7 @@ function StatGrid({ items, className = 'grid-cols-2 gap-2.5' }) {
           label={item.label}
           dark={item.dark}
           valueClassName={item.valueClassName}
+          icon={item.icon}
           className="col-span-2"
         />
       ))}
@@ -125,28 +145,26 @@ function TemplateA({ project, stats }) {
   return (
     <div className="flex h-full flex-col bg-ink p-5">
       <div className="flex items-center justify-between">
-        <span className="text-[9px] uppercase tracking-[0.14em] text-white/30">
-          Loopie
+        <span className="font-signature text-[11px] normal-case tracking-tight text-white/40">
+          loopie
         </span>
-        <span
-          className={`text-[9px] font-semibold uppercase tracking-[0.08em] ${stats.craftTypeAccent}`}
-        >
+        <span className="font-ui text-[9px] font-bold uppercase tracking-[0.08em] text-white/40">
           {stats.craftTypeLabel}
         </span>
       </div>
 
       <div className="flex flex-1 flex-col justify-center">
-        <p className="mb-6 font-display text-3xl leading-[1.1] text-white">
+        <p className="mb-6 font-journal text-3xl font-semibold leading-[1.1] text-white">
           {project.name}
         </p>
         <StatGrid
           className="grid-cols-2 gap-3"
           items={[
             {
-              value: `${project.progress}%`,
+              value: stats.progressLabel,
               label: 'Progreso',
               dark: true,
-              valueClassName: 'text-brand-red',
+              valueClassName: stats.heroAccent,
             },
             {
               value: stats.sectionsCount,
@@ -176,7 +194,7 @@ function TemplateA({ project, stats }) {
         />
       </div>
 
-      <div className="flex items-end justify-between">
+      <div className="flex items-end justify-between font-ui">
         <div className="text-[10px] text-white/30">
           Iniciado <span className="text-white/60">{stats.startDateLabel}</span>
         </div>
@@ -187,11 +205,16 @@ function TemplateA({ project, stats }) {
 }
 
 function TemplateB({ project, stats }) {
+  const isFinished = project.status === 'terminado'
   const items = [
     {
-      value:
-        project.status === 'terminado' ? 'Terminado' : `${project.progress}%`,
-      label: project.status === 'terminado' ? 'Estado' : 'Progreso',
+      value: isFinished ? 'Terminado' : stats.progressLabel,
+      label: isFinished ? 'Estado' : 'Progreso',
+      // Estado = tratamiento neutro (icono + blanco, la versión sobre foto
+      // de ink/lavanda), nunca color de categoría ni lima. El dato numérico
+      // (progreso) sí puede tomar el color de categoría / lima.
+      valueClassName: isFinished ? 'text-white' : stats.heroAccent,
+      icon: isFinished ? 'check' : undefined,
     },
     { value: stats.totalRounds, label: 'Vueltas', hidden: stats.totalRounds === 0 },
     {
@@ -213,14 +236,14 @@ function TemplateB({ project, stats }) {
         <div className="absolute inset-0 bg-placeholder" />
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-      <span className="absolute left-5 top-4 z-10 text-[9px] uppercase tracking-[0.14em] text-white/40">
-        Loopie
+      <span className="absolute left-5 top-4 z-10 font-signature text-[11px] normal-case tracking-tight text-white/50">
+        loopie
       </span>
-      <span className="absolute right-4 top-3.5 z-10 rounded-full bg-brand-red px-2.5 py-1 text-[9px] font-medium text-white">
+      <span className="absolute right-4 top-3.5 z-10 rounded-full bg-black/40 px-2.5 py-1 font-ui text-[9px] font-bold text-white">
         {stats.statusLabel}
       </span>
       <div className="relative z-10 px-5 pb-5">
-        <p className="mb-3.5 font-display text-xl leading-[1.15] text-white">
+        <p className="mb-3.5 font-journal text-xl font-semibold leading-[1.15] text-white">
           {project.name}
         </p>
         <div className="flex">
@@ -231,10 +254,13 @@ function TemplateB({ project, stats }) {
                 i < items.length - 1 ? 'mr-3 border-r border-white/15 pr-3' : ''
               }`}
             >
-              <div className="text-xl font-bold leading-none text-white">
+              <div
+                className={`flex items-center gap-1 text-xl font-bold leading-none ${item.valueClassName ?? 'text-white'}`}
+              >
+                {item.icon && <StatusIcon icon={item.icon} className="h-4 w-4" />}
                 {item.value}
               </div>
-              <div className="mt-1 text-[9px] uppercase tracking-[0.06em] text-white/40">
+              <div className="mt-1 font-ui text-[9px] font-bold uppercase tracking-[0.06em] text-white/40">
                 {item.label}
               </div>
             </div>
@@ -246,8 +272,9 @@ function TemplateB({ project, stats }) {
 }
 
 function TemplateC({ project, stats }) {
+  const isFinished = project.status === 'terminado'
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-cream">
+    <div className="flex h-full flex-col overflow-hidden bg-bone">
       <div className="relative h-[35%] shrink-0 bg-placeholder">
         {project.cover && (
           <img
@@ -256,24 +283,24 @@ function TemplateC({ project, stats }) {
             className="absolute inset-0 h-full w-full object-cover"
           />
         )}
-        <span className="absolute bottom-3 left-3 rounded-full bg-brand-red px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.06em] text-white">
+        <span className="absolute bottom-3 left-3 rounded-full bg-black/40 px-2.5 py-1 font-ui text-[9px] font-bold uppercase tracking-[0.06em] text-white">
           {stats.statusLabel}
         </span>
       </div>
       <div className="flex flex-1 flex-col px-4 pb-3 pt-3">
-        <p className="mb-2 font-display text-[17px] leading-[1.2] text-ink">
+        <p className="mb-2 font-journal text-[17px] font-semibold leading-[1.2] text-ink">
           {project.name}
         </p>
         <StatGrid
           className="flex-1 grid-cols-2 gap-1.5"
           items={[
             {
-              value:
-                project.status === 'terminado'
-                  ? 'Terminado'
-                  : `${project.progress}%`,
-              label: project.status === 'terminado' ? 'Estado' : 'Progreso',
-              valueClassName: 'text-brand-red',
+              value: isFinished ? 'Terminado' : stats.progressLabel,
+              label: isFinished ? 'Estado' : 'Progreso',
+              // Estado = tratamiento neutro (icono + ink), nunca color de
+              // categoría ni lima. El progreso numérico sí puede tomarlo.
+              valueClassName: isFinished ? 'text-ink' : stats.heroAccent,
+              icon: isFinished ? 'check' : undefined,
             },
             {
               value: stats.totalRounds,
@@ -288,8 +315,8 @@ function TemplateC({ project, stats }) {
             { value: stats.daysWorked, label: 'Días trabajados' },
           ]}
         />
-        <p className="mt-1.5 shrink-0 text-right text-[9px] uppercase tracking-[0.1em] text-ink/30">
-          Loopie
+        <p className="mt-1.5 shrink-0 text-right font-signature text-[11px] normal-case tracking-tight text-ink/30">
+          loopie
         </p>
       </div>
     </div>
@@ -299,17 +326,21 @@ function TemplateC({ project, stats }) {
 function TemplateD({ project, stats }) {
   return (
     <div className="relative flex h-full flex-col justify-between overflow-hidden bg-ink p-5">
-      <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-brand-red via-brand-yellow to-brand-cobalt" />
+      {/* Barra neutra: esta plantilla solo aparece cuando status=terminado,
+          pero esa condición no le da derecho a un color de categoría ni a
+          lima — el estado se marca con icono + neutro, igual que StatusBadge. */}
+      <div className="absolute inset-x-0 top-0 h-[3px] bg-white/15" />
       <div>
         <div className="flex items-center justify-between">
-          <span className="text-[9px] uppercase tracking-[0.14em] text-white/30">
-            Loopie
+          <span className="font-signature text-[11px] normal-case tracking-tight text-white/40">
+            loopie
           </span>
-          <span className="text-[9px] font-semibold uppercase tracking-[0.08em] text-brand-yellow">
-            ✦ Terminado
+          <span className="inline-flex items-center gap-1 font-ui text-[9px] font-bold uppercase tracking-[0.08em] text-white/60">
+            <StatusIcon icon="check" className="h-3 w-3" />
+            Terminado
           </span>
         </div>
-        <p className="mb-5 mt-[18px] font-display text-2xl leading-[1.15] text-white">
+        <p className="mb-5 mt-[18px] font-journal text-2xl font-semibold leading-[1.15] text-white">
           {project.name}
         </p>
         <StatGrid
@@ -319,7 +350,6 @@ function TemplateD({ project, stats }) {
               value: stats.totalRounds,
               label: 'Vueltas totales',
               dark: true,
-              valueClassName: 'text-brand-yellow',
               hidden: stats.totalRounds === 0,
             },
             {
@@ -340,16 +370,18 @@ function TemplateD({ project, stats }) {
               hidden: stats.materialsCount === 0,
             },
             {
+              // Único dato "protagonista" de esta plantilla (numérico, no
+              // estado): puede tomar color de categoría o lima.
               value: stats.daysWorked,
               label: 'Días trabajados',
               dark: true,
-              valueClassName: 'text-brand-yellow',
+              valueClassName: stats.heroAccent,
               alwaysFull: true,
             },
           ]}
         />
       </div>
-      <div>
+      <div className="font-ui">
         <div className="mb-3 h-px bg-white/10" />
         <div className="flex justify-between">
           <div>
@@ -364,7 +396,7 @@ function TemplateD({ project, stats }) {
             <div className="text-[9px] uppercase tracking-[0.07em] text-white/30">
               Terminado
             </div>
-            <div className="mt-0.5 text-[11px] text-brand-yellow">
+            <div className="mt-0.5 text-[11px] text-white/60">
               {stats.endDateLabel}
             </div>
           </div>
@@ -381,7 +413,15 @@ const TEMPLATE_COMPONENTS = {
   D: TemplateD,
 }
 
-function ShareCardModal({ open, onClose, project, sections, materials, daysWorked }) {
+function ShareCardModal({
+  open,
+  onClose,
+  project,
+  sections,
+  materials,
+  daysWorked,
+  pieceTypes = [],
+}) {
   const [template, setTemplate] = useState('A')
   const [format, setFormat] = useState('vertical')
   const [isBusy, setIsBusy] = useState(false)
@@ -397,7 +437,9 @@ function ShareCardModal({ open, onClose, project, sections, materials, daysWorke
     ? template
     : 'A'
   const activeFormat = FORMATS.find((f) => f.id === format)
-  const stats = getStats(project, sections, materials, daysWorked)
+  const projectPieceType = pieceTypes.find((pt) => pt.id === project.pieceType)
+  const categoryColor = getCategoryColor(projectPieceType)
+  const stats = getStats(project, sections, materials, daysWorked, categoryColor)
   const TemplateComponent = TEMPLATE_COMPONENTS[activeTemplateId]
 
   const generateImage = async () => {
@@ -466,7 +508,7 @@ function ShareCardModal({ open, onClose, project, sections, materials, daysWorke
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-cream">
+    <div className="brand-v2 fixed inset-0 z-50 overflow-y-auto bg-bone">
       <div className="mx-auto w-full lg:max-w-[800px]">
         <div className="px-4 py-6 sm:px-6">
           <div className="mb-6 flex items-center justify-between">
@@ -474,7 +516,7 @@ function ShareCardModal({ open, onClose, project, sections, materials, daysWorke
               type="button"
               onClick={onClose}
               aria-label="Cerrar"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-ink/5 text-ink transition hover:bg-ink/10"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -489,13 +531,13 @@ function ShareCardModal({ open, onClose, project, sections, materials, daysWorke
                 <path d="M18 6 6 18M6 6l12 12" />
               </svg>
             </button>
-            <h1 className="text-base font-semibold text-ink">
+            <h1 className="font-ui text-base font-bold text-ink">
               Compartir proyecto
             </h1>
             <div className="h-9 w-9" />
           </div>
 
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/50">
+          <p className="mb-2 font-ui text-xs font-bold uppercase tracking-wide text-ink/50">
             Plantilla
           </p>
           <div className="mb-5 flex flex-wrap gap-2">
@@ -506,9 +548,9 @@ function ShareCardModal({ open, onClose, project, sections, materials, daysWorke
                   key={option.id}
                   type="button"
                   onClick={() => setTemplate(option.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                  className={`rounded-full px-3.5 py-1.5 font-ui text-sm font-bold transition ${
                     active
-                      ? 'bg-brand-red text-cream'
+                      ? 'bg-ink text-bone'
                       : 'border border-ink/15 text-ink/70 hover:border-ink/30'
                   }`}
                 >
@@ -518,7 +560,7 @@ function ShareCardModal({ open, onClose, project, sections, materials, daysWorke
             })}
           </div>
 
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/50">
+          <p className="mb-2 font-ui text-xs font-bold uppercase tracking-wide text-ink/50">
             Formato
           </p>
           <div className="mb-6 flex gap-2">
@@ -529,9 +571,9 @@ function ShareCardModal({ open, onClose, project, sections, materials, daysWorke
                   key={option.id}
                   type="button"
                   onClick={() => setFormat(option.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                  className={`rounded-full px-3.5 py-1.5 font-ui text-sm font-bold transition ${
                     active
-                      ? 'bg-brand-red text-cream'
+                      ? 'bg-ink text-bone'
                       : 'border border-ink/15 text-ink/70 hover:border-ink/30'
                   }`}
                 >
@@ -551,14 +593,14 @@ function ShareCardModal({ open, onClose, project, sections, materials, daysWorke
           </div>
 
           {error && (
-            <p className="mb-3 text-center text-sm text-brand-red">{error}</p>
+            <p className="mb-3 text-center text-sm text-danger">{error}</p>
           )}
 
           <button
             type="button"
             onClick={handleShare}
             disabled={isBusy}
-            className="mb-3 w-full rounded-full bg-brand-red py-3 text-sm font-medium text-cream transition hover:bg-brand-red/90 disabled:opacity-50"
+            className="mb-3 w-full rounded-full bg-lime py-3 text-sm font-bold text-ink transition active:scale-[0.98] disabled:opacity-50"
           >
             {isBusy ? 'Generando...' : 'Compartir'}
           </button>

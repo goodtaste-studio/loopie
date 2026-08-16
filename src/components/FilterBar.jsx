@@ -1,51 +1,73 @@
 import { useState } from 'react'
-import { STATUS_META, STATUSES } from '../data/projects'
 import FilterPanel from './FilterPanel'
+
+// Chips de "filtro rápido por estado" de Loopie P1 Lista v2 — un
+// subconjunto deliberado de los 5 estados reales (sin Terminados ni
+// Abandonados, menos frecuentes de filtrar día a día). "Todos" los sigue
+// incluyendo a todos; para filtrar por Terminados/Abandonados sigue
+// disponible "Abrir filtros" → Estado no está ahí, pero estos dos quedan
+// accesibles simplemente no filtrando (Todos) y escaneando las secciones.
+// Etiquetas propias de este chip (no las de STATUS_META): son un rótulo de
+// grupo ("En marcha", plural "Pausados"), no el badge de estado en sí.
+const QUICK_STATUS_FILTERS = [
+  { status: 'en_progreso', label: 'En marcha' },
+  { status: 'pausado', label: 'Pausados' },
+  { status: 'sin_empezar', label: 'Sin empezar' },
+]
 
 function FilterBar({
   selectedStatus,
   onStatusChange,
+  selectedCraftType,
   selectedRecipients,
   selectedPieceTypeIds,
   selectedDifficulties,
+  sortMode,
+  projects,
   pieceTypes,
-  onAddPieceType,
-  onRemovePieceType,
   onApplyFilters,
 }) {
   const [panelOpen, setPanelOpen] = useState(false)
+  // Cuenta TODOS los ejes de filtro activos, estén o no ya visibles como
+  // chip en esta fila — single-select (estado/técnica) suma 1 si no está en
+  // su valor "todo" ('todos'/'todas'); multi-select (categoría/destinatario/
+  // dificultad) suma una unidad por opción seleccionada. Orden no cuenta:
+  // no filtra resultados, solo los reordena.
   const activeCount =
+    (selectedStatus && selectedStatus !== 'todos' ? 1 : 0) +
+    (selectedCraftType && selectedCraftType !== 'todas' ? 1 : 0) +
     selectedRecipients.length +
     selectedPieceTypeIds.length +
     selectedDifficulties.length
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="flex flex-1 flex-nowrap items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="brand-v2 flex items-center gap-2">
+      <div className="flex flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={() => onStatusChange('todos')}
-          className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+          className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[11px] py-2 font-ui text-[11.5px] font-bold transition ${
             selectedStatus === 'todos'
-              ? 'bg-ink text-cream'
-              : 'bg-white/60 text-ink/70 hover:bg-white'
+              ? 'border-ink bg-ink text-bone'
+              : 'border-ink/[0.22] bg-transparent text-ink hover:border-ink/40'
           }`}
         >
           Todos
         </button>
-        {STATUSES.map((status) => {
-          const meta = STATUS_META[status]
+        {QUICK_STATUS_FILTERS.map(({ status, label }) => {
           const active = selectedStatus === status
           return (
             <button
               key={status}
               type="button"
               onClick={() => onStatusChange(status)}
-              className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-                active ? meta.badge : 'bg-white/60 text-ink/70 hover:bg-white'
+              className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[11px] py-2 font-ui text-[11.5px] font-bold transition ${
+                active
+                  ? 'border-ink bg-ink text-bone'
+                  : 'border-ink/[0.22] bg-transparent text-ink hover:border-ink/40'
               }`}
             >
-              {meta.label}
+              {label}
             </button>
           )
         })}
@@ -60,7 +82,7 @@ function FilterBar({
         type="button"
         onClick={() => setPanelOpen(true)}
         aria-label="Abrir filtros"
-        className="relative ml-1 shrink-0 rounded-xl bg-ink p-2.5 text-cream shadow-sm transition hover:bg-ink/85 active:scale-95"
+        className="relative ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/[0.08] text-ink transition hover:bg-ink/[0.14] active:scale-95"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -70,12 +92,12 @@ function FilterBar({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="h-5 w-5"
+          className="h-[19px] w-[19px]"
         >
-          <path d="M4 5h16l-6 7.5V19l-4 2v-8.5L4 5Z" />
+          <polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4" />
         </svg>
         {activeCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-red text-[10px] font-semibold text-cream ring-2 ring-cream">
+          <span className="absolute right-[5px] top-[5px] flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-bone bg-ink px-1 font-ui text-[10px] font-bold text-bone">
             {activeCount}
           </span>
         )}
@@ -84,12 +106,14 @@ function FilterBar({
       <FilterPanel
         open={panelOpen}
         onClose={() => setPanelOpen(false)}
+        projects={projects}
         pieceTypes={pieceTypes}
-        onAddPieceType={onAddPieceType}
-        onRemovePieceType={onRemovePieceType}
+        appliedStatus={selectedStatus}
+        appliedCraftType={selectedCraftType}
         appliedRecipients={selectedRecipients}
         appliedPieceTypeIds={selectedPieceTypeIds}
         appliedDifficulties={selectedDifficulties}
+        appliedSortMode={sortMode}
         onApply={onApplyFilters}
       />
     </div>

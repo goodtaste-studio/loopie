@@ -7,30 +7,35 @@ function fromRow(row) {
   return {
     id: row.id,
     name: row.name,
-    description: row.description ?? '',
     cover: row.cover_image_url,
     craftType: row.type,
     status: row.status,
     recipient: row.recipient,
     pieceType: row.piece_type,
     difficulty: row.difficulty,
-    progress: row.progress,
+    unitLabel: row.unit_label ?? 'fila',
+    targetCount: row.target_count,
+    currentCount: row.current_count ?? 0,
+    sectionStart: row.section_start ?? 0,
     createdAt: row.created_at ? row.created_at.slice(0, 10) : null,
     finishedAt: row.completed_at ? row.completed_at.slice(0, 10) : null,
+    lastActivityAt: row.last_activity_at ?? row.created_at,
   }
 }
 
 function toRow(project) {
   const row = {}
   if (project.name !== undefined) row.name = project.name
-  if (project.description !== undefined) row.description = project.description ?? ''
   if (project.cover !== undefined) row.cover_image_url = project.cover ?? null
   if (project.craftType !== undefined) row.type = project.craftType
   if (project.status !== undefined) row.status = project.status
   if (project.recipient !== undefined) row.recipient = project.recipient
   if (project.pieceType !== undefined) row.piece_type = project.pieceType || null
   if (project.difficulty !== undefined) row.difficulty = project.difficulty
-  if (project.progress !== undefined) row.progress = project.progress
+  if (project.unitLabel !== undefined) row.unit_label = project.unitLabel || 'fila'
+  if (project.targetCount !== undefined) row.target_count = project.targetCount || null
+  if (project.currentCount !== undefined) row.current_count = project.currentCount
+  if (project.sectionStart !== undefined) row.section_start = project.sectionStart
   if (project.finishedAt !== undefined) {
     row.completed_at = project.finishedAt ? `${project.finishedAt}T00:00:00Z` : null
   }
@@ -60,7 +65,7 @@ export async function insertProject(userId, project) {
 export async function updateProjectRow(id, updates) {
   const { data, error } = await supabase
     .from('projects')
-    .update(toRow(updates))
+    .update({ ...toRow(updates), last_activity_at: new Date().toISOString() })
     .eq('id', id)
     .select()
     .single()
@@ -74,4 +79,20 @@ export async function updateProjectRow(id, updates) {
 export async function deleteProjectRow(id) {
   const { error } = await supabase.from('projects').delete().eq('id', id)
   if (error) throw error
+}
+
+// Mueve todos los proyectos de una categoría a otra en una sola consulta
+// (no un update por proyecto) — paso previo a borrar una categoría en uso,
+// ver requestRemovePieceType en ProjectFormModal.jsx. `.eq('user_id', ...)`
+// además de RLS: pertenece al mismo patrón defensivo que el resto de este
+// archivo, no es la única barrera.
+export async function reassignProjectsPieceType(userId, fromPieceTypeId, toPieceTypeId) {
+  const { data, error } = await supabase
+    .from('projects')
+    .update({ piece_type: toPieceTypeId })
+    .eq('user_id', userId)
+    .eq('piece_type', fromPieceTypeId)
+    .select()
+  if (error) throw error
+  return data.map(fromRow)
 }

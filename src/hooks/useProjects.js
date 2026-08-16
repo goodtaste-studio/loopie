@@ -4,6 +4,7 @@ import {
   insertProject,
   updateProjectRow,
   deleteProjectRow,
+  reassignProjectsPieceType,
 } from '../lib/api/projects'
 
 export function useProjects(userId) {
@@ -45,5 +46,17 @@ export function useProjects(userId) {
     setProjects((prev) => prev.filter((p) => p.id !== id))
   }
 
-  return { projects, addProject, updateProject, deleteProject, loading }
+  // Paso previo a borrar una categoría en uso (ver ProjectFormModal): mueve
+  // todos sus proyectos a otra categoría de una vez. Actualiza el estado
+  // local con las filas ya reasignadas que devuelve el update, en vez de
+  // recalcular a mano — así P1/P2 reflejan la categoría nueva sin esperar
+  // a un refetch.
+  const reassignPieceType = async (fromPieceTypeId, toPieceTypeId) => {
+    const updated = await reassignProjectsPieceType(userId, fromPieceTypeId, toPieceTypeId)
+    const updatedById = new Map(updated.map((p) => [p.id, p]))
+    setProjects((prev) => prev.map((p) => updatedById.get(p.id) ?? p))
+    return updated
+  }
+
+  return { projects, addProject, updateProject, deleteProject, reassignPieceType, loading }
 }

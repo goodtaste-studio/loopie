@@ -8,7 +8,9 @@ import {
   RECIPIENT_META,
   RECIPIENTS,
 } from '../data/projects'
+import { getCategoryColor, isFixedCategoryColor } from '../data/pieceTypes'
 import { uploadCoverImage } from '../lib/api/storage'
+import CategoryColorPicker from './CategoryColorPicker'
 
 const inputClass =
   'w-full rounded-full border border-ink/15 bg-white px-3.5 py-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink/30 focus:outline-none'
@@ -19,6 +21,8 @@ const EMPTY_FORM = {
   recipient: 'para_mi',
   difficulty: 'relajado',
   cover: null,
+  unitLabel: 'fila',
+  targetCount: '',
 }
 
 function formFromProject(project) {
@@ -28,13 +32,15 @@ function formFromProject(project) {
     recipient: project.recipient,
     difficulty: project.difficulty,
     cover: project.cover,
+    unitLabel: project.unitLabel ?? 'fila',
+    targetCount: project.targetCount != null ? String(project.targetCount) : '',
   }
 }
 
 function FormField({ label, children }) {
   return (
     <div className="mb-5">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/50">
+      <p className="mb-2 font-ui text-xs font-bold uppercase tracking-wide text-ink/50">
         {label}
       </p>
       {children}
@@ -52,9 +58,9 @@ function PillGroup({ options, value, onChange }) {
             key={option.id}
             type="button"
             onClick={() => onChange(option.id)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`rounded-full px-3.5 py-1.5 font-ui text-sm font-bold transition ${
               active
-                ? 'bg-brand-red text-cream'
+                ? 'bg-ink text-bone'
                 : 'border border-ink/15 text-ink/70 hover:border-ink/30'
             }`}
           >
@@ -77,23 +83,54 @@ function ProjectFormModal({
   pieceTypes,
   onAddPieceType,
   onRemovePieceType,
+  onUpdatePieceTypeColor,
+  // Mueve todos los proyectos de una categoría a otra antes de borrarla —
+  // ver requestRemovePieceType.
+  onReassignPieceType,
+  // Todos los proyectos de la cuenta (no solo el que se está editando) —
+  // hace falta para saber, antes de borrar una categoría, a cuántos
+  // proyectos afecta.
+  projects = [],
+  // Presente cuando se llega desde el Contador libre (P3 · estado 2): el
+  // conteo acumulado sin proyecto se transfiere como cuenta inicial del
+  // proyecto nuevo, que además nace "en marcha" en vez de "sin empezar".
+  startFromCount = null,
 }) {
   const isEditMode = !!project
   const [form, setForm] = useState(EMPTY_FORM)
   const [coverFile, setCoverFile] = useState(null)
-  const [pieceType, setPieceType] = useState(pieceTypes[0]?.id ?? '')
+  // Arranca vacío (no en `pieceTypes[0]?.id`) a propósito: tiene que
+  // coincidir con el default de `initialRef` de abajo. Si no coinciden, el
+  // primer `setPieceType` del efecto de apertura puede resultar un no-op
+  // (mismo valor ya en pieceTypes[0]) — React no re-renderiza, `initialRef`
+  // se queda sin sincronizar y `isDirty` da true en un formulario intacto.
+  const [pieceType, setPieceType] = useState('')
   const [newCategory, setNewCategory] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
+  const [editingColorId, setEditingColorId] = useState(null)
+  const [removeConfirm, setRemoveConfirm] = useState(null)
+  const [reassignTarget, setReassignTarget] = useState('')
+  const [isReassigning, setIsReassigning] = useState(false)
+  const [reassignError, setReassignError] = useState(null)
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false)
   const fileInputRef = useRef(null)
+  // Snapshot del form al abrir — punto de referencia para saber si hay
+  // cambios sin guardar (ver `isDirty`), no dispara re-render por sí solo.
+  const initialRef = useRef({ form: EMPTY_FORM, pieceType: '' })
 
   useEffect(() => {
     if (open) {
-      setForm(project ? formFromProject(project) : EMPTY_FORM)
-      setPieceType(project?.pieceType ?? pieceTypes[0]?.id ?? '')
+      const initialForm = project ? formFromProject(project) : EMPTY_FORM
+      const initialPieceType = project?.pieceType ?? pieceTypes[0]?.id ?? ''
+      setForm(initialForm)
+      setPieceType(initialPieceType)
       setNewCategory('')
       setCoverFile(null)
       setSaveError(null)
+      setEditingColorId(null)
+      setDiscardConfirmOpen(false)
+      initialRef.current = { form: initialForm, pieceType: initialPieceType }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, project])
@@ -103,8 +140,20 @@ function ProjectFormModal({
   const updateField = (field) => (value) =>
     setForm((prev) => ({ ...prev, [field]: value }))
 
-  const handleClose = () => {
-    onClose()
+  const isDirty =
+    coverFile !== null ||
+    pieceType !== initialRef.current.pieceType ||
+    Object.keys(EMPTY_FORM).some((key) => form[key] !== initialRef.current.form[key])
+
+  // Único punto de salida sin guardar (el botón X — este modal es a
+  // pantalla completa, no hay backdrop ni botón Cancelar aparte). Con
+  // cambios sin guardar, interrumpe con un confirm antes de perderlos.
+  const handleCloseRequest = () => {
+    if (isDirty) {
+      setDiscardConfirmOpen(true)
+    } else {
+      onClose()
+    }
   }
 
   const handleFileChange = (event) => {
@@ -122,10 +171,45 @@ function ProjectFormModal({
     if (id) setPieceType(id)
   }
 
-  const handleRemovePieceType = async (id) => {
+  const handleRemovePieceType = async (id, fallbackId) => {
     await onRemovePieceType(id)
     if (pieceType === id) {
-      setPieceType(pieceTypes.find((pt) => pt.id !== id)?.id ?? '')
+      setPieceType(fallbackId ?? pieceTypes.find((pt) => pt.id !== id)?.id ?? '')
+    }
+  }
+
+  // Solo las categorías custom llegan aquí (las de fábrica no muestran
+  // botón de borrar, ver `!fixed` más abajo). Si nadie la usa, se borra
+  // directo — solo interrumpe con el aviso de reasignación cuando de
+  // verdad hay proyectos que se quedarían sin categoría.
+  const requestRemovePieceType = (id) => {
+    const count = projects.filter((p) => p.pieceType === id).length
+    if (count === 0) {
+      handleRemovePieceType(id)
+      return
+    }
+    const label = pieceTypes.find((pt) => pt.id === id)?.label ?? ''
+    setReassignTarget('')
+    setReassignError(null)
+    setRemoveConfirm({ id, label, count })
+  }
+
+  // Reasigna primero, borra después — si la reasignación falla, la
+  // categoría se queda tal cual (no se pierde a medias entre "movida" y
+  // "sin borrar" ni entre "borrada" y "sin mover").
+  const confirmReassignAndRemove = async () => {
+    if (!removeConfirm || !reassignTarget || isReassigning) return
+    setIsReassigning(true)
+    setReassignError(null)
+    try {
+      await onReassignPieceType(removeConfirm.id, reassignTarget)
+      await handleRemovePieceType(removeConfirm.id, reassignTarget)
+      setRemoveConfirm(null)
+    } catch (error) {
+      console.error(error)
+      setReassignError('No se pudieron mover los proyectos. Intenta de nuevo.')
+    } finally {
+      setIsReassigning(false)
     }
   }
 
@@ -148,6 +232,11 @@ function ProjectFormModal({
         recipient: form.recipient,
         pieceType,
         difficulty: form.difficulty,
+        unitLabel: form.unitLabel.trim() || 'fila',
+        targetCount: form.targetCount === '' ? null : Number(form.targetCount),
+        ...(startFromCount != null
+          ? { status: 'en_progreso', currentCount: startFromCount }
+          : {}),
       })
     } catch (error) {
       console.error(error)
@@ -158,7 +247,7 @@ function ProjectFormModal({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col bg-cream">
+    <div className="brand-v2 fixed inset-0 z-50 flex flex-col bg-bone">
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full lg:max-w-[800px]">
           <form
@@ -169,9 +258,9 @@ function ProjectFormModal({
             <div className="mb-6 flex items-center gap-3">
               <button
                 type="button"
-                onClick={handleClose}
+                onClick={handleCloseRequest}
                 aria-label="Cerrar sin guardar"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/60 text-ink transition hover:bg-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-ink/5 text-ink transition hover:bg-ink/10"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -187,10 +276,28 @@ function ProjectFormModal({
                 </svg>
               </button>
 
-              <h1 className="text-base font-semibold text-ink">
+              <h1 className="font-ui text-base font-bold text-ink">
                 {isEditMode ? 'Editar proyecto' : 'Nuevo proyecto'}
               </h1>
             </div>
+
+            {startFromCount != null && (
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-lime/[0.32] px-[13px] py-[7px] font-ui text-xs text-ink">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-3.5 w-3.5 shrink-0"
+                >
+                  <polyline points="4 12 10 18 20 6" />
+                </svg>
+                Empieza en la fila {startFromCount} · tu conteo se conserva
+              </div>
+            )}
 
             <div className="mb-6">
               <input
@@ -256,119 +363,281 @@ function ProjectFormModal({
               />
             </FormField>
 
-            {isEditMode && (
-              <>
-                <FormField label="Destinatario">
-                  <PillGroup
-                    options={RECIPIENTS.map((id) => ({
-                      id,
-                      label: RECIPIENT_META[id].label,
-                    }))}
-                    value={form.recipient}
-                    onChange={updateField('recipient')}
-                  />
-                </FormField>
+            <FormField label="Destinatario">
+              <PillGroup
+                options={RECIPIENTS.map((id) => ({
+                  id,
+                  label: RECIPIENT_META[id].label,
+                }))}
+                value={form.recipient}
+                onChange={updateField('recipient')}
+              />
+            </FormField>
 
-                <FormField label="Tipo de pieza">
-                  <div className="flex flex-wrap gap-2">
-                    {pieceTypes.map((pt) => {
-                      const active = pieceType === pt.id
-                      return (
-                        <span
-                          key={pt.id}
-                          className={`inline-flex items-center rounded-full text-sm font-medium transition ${
-                            active
-                              ? 'bg-brand-red text-cream'
-                              : 'border border-ink/15 text-ink/70'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setPieceType(pt.id)}
-                            className="py-1.5 pl-3.5 pr-1.5"
-                          >
-                            {pt.label}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePieceType(pt.id)}
-                            aria-label={`Eliminar categoría ${pt.label}`}
-                            className="mr-2 rounded-full p-0.5 transition hover:bg-ink/10"
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2.5"
-                              strokeLinecap="round"
-                              className="h-3 w-3"
-                            >
-                              <path d="M18 6 6 18M6 6l12 12" />
-                            </svg>
-                          </button>
-                        </span>
-                      )
-                    })}
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <input
-                      type="text"
-                      value={newCategory}
-                      onChange={(event) => setNewCategory(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.preventDefault()
-                          handleAddCategory(event)
-                        }
-                      }}
-                      placeholder="Nueva categoría"
-                      className={inputClass}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddCategory}
-                      disabled={!newCategory.trim()}
-                      className="shrink-0 rounded-full border border-ink/15 px-3.5 py-2 text-sm font-medium text-ink/70 transition hover:border-ink/30 disabled:opacity-40"
+            <FormField label="Tipo de pieza">
+              {pieceTypes.length === 0 ? (
+                <p className="rounded-xl bg-ink/5 px-3.5 py-3 font-ui text-sm text-ink/60">
+                  No se han podido cargar las categorías. Intenta de nuevo.
+                </p>
+              ) : (
+              <div className="flex flex-wrap gap-2">
+                {pieceTypes.map((pt) => {
+                  const active = pieceType === pt.id
+                  const categoryColor = getCategoryColor(pt)
+                  const fixed = isFixedCategoryColor(pt.label)
+                  const activeClassName = categoryColor
+                    ? categoryColor.tag
+                    : 'bg-ink text-bone'
+                  return (
+                    <span
+                      key={pt.id}
+                      className={`inline-flex items-center rounded-full font-ui text-sm font-bold transition ${
+                        active
+                          ? activeClassName
+                          : 'border border-ink/15 text-ink/70'
+                      }`}
                     >
-                      Añadir
-                    </button>
-                  </div>
-                </FormField>
+                      <button
+                        type="button"
+                        onClick={() => setPieceType(pt.id)}
+                        className="py-1.5 pl-3.5 pr-1.5"
+                      >
+                        {pt.label}
+                      </button>
+                      {!fixed && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingColorId((prev) =>
+                              prev === pt.id ? null : pt.id,
+                            )
+                          }
+                          aria-label={`Color de ${pt.label}`}
+                          className={`mr-1 h-4 w-4 shrink-0 rounded-full transition ${
+                            categoryColor
+                              ? categoryColor.bg
+                              : 'border-2 border-current opacity-40'
+                          } ${categoryColor?.border ?? ''}`}
+                        />
+                      )}
+                      {!fixed && (
+                        <button
+                          type="button"
+                          onClick={() => requestRemovePieceType(pt.id)}
+                          aria-label={`Eliminar categoría ${pt.label}`}
+                          className="mr-2 rounded-full p-0.5 transition hover:bg-ink/10"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            className="h-3 w-3"
+                          >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                          </svg>
+                        </button>
+                      )}
+                    </span>
+                  )
+                })}
+              </div>
+              )}
 
-                <FormField label="Dificultad">
-                  <PillGroup
-                    options={DIFFICULTIES.map((id) => ({
-                      id,
-                      label: DIFFICULTY_META[id].label,
-                    }))}
-                    value={form.difficulty}
-                    onChange={updateField('difficulty')}
+              {editingColorId && (
+                <div className="mt-3">
+                  <CategoryColorPicker
+                    value={
+                      pieceTypes.find((pt) => pt.id === editingColorId)
+                        ?.color ?? null
+                    }
+                    onChange={(color) =>
+                      onUpdatePieceTypeColor(editingColorId, color)
+                    }
                   />
-                </FormField>
-              </>
-            )}
+                </div>
+              )}
+
+              <div className="mt-3 flex gap-2">
+                <input
+                  type="text"
+                  value={newCategory}
+                  onChange={(event) => setNewCategory(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      handleAddCategory(event)
+                    }
+                  }}
+                  placeholder="Nueva categoría"
+                  className={inputClass}
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCategory}
+                  disabled={!newCategory.trim()}
+                  className="shrink-0 rounded-full border border-ink/15 px-3.5 py-2 text-sm font-medium text-ink/70 transition hover:border-ink/30 disabled:opacity-40"
+                >
+                  Añadir
+                </button>
+              </div>
+            </FormField>
+
+            <FormField label="Objetivo (opcional)">
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={form.unitLabel}
+                  onChange={(event) => updateField('unitLabel')(event.target.value)}
+                  placeholder="Unidad (fila, cuadro...)"
+                  className={inputClass}
+                />
+                <input
+                  type="number"
+                  min="0"
+                  value={form.targetCount}
+                  onChange={(event) => updateField('targetCount')(event.target.value)}
+                  placeholder="Total buscado"
+                  className={inputClass}
+                />
+              </div>
+            </FormField>
+
+            <FormField label="Dificultad">
+              <PillGroup
+                options={DIFFICULTIES.map((id) => ({
+                  id,
+                  label: DIFFICULTY_META[id].label,
+                }))}
+                value={form.difficulty}
+                onChange={updateField('difficulty')}
+              />
+            </FormField>
           </form>
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-ink/10 bg-cream px-4 py-3 sm:px-6">
+      <div className="shrink-0 border-t border-ink/10 bg-bone px-4 py-3 sm:px-6">
         <div className="mx-auto w-full lg:max-w-[800px]">
           {saveError && (
-            <p className="mb-2 text-center text-sm text-brand-red">
-              {saveError}
-            </p>
+            <p className="mb-2 text-center text-sm text-danger">{saveError}</p>
           )}
           <button
             type="submit"
             form={FORM_ID}
             disabled={!form.name.trim() || isSaving}
-            className="w-full rounded-full bg-brand-red py-3 text-sm font-medium text-cream transition hover:bg-brand-red/90 disabled:opacity-40"
+            className="w-full rounded-full bg-lime py-3 text-sm font-bold text-ink transition active:scale-[0.98] disabled:opacity-40"
           >
             {isSaving ? 'Guardando...' : 'Guardar'}
           </button>
         </div>
       </div>
+
+      {removeConfirm && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => !isReassigning && setRemoveConfirm(null)}
+        >
+          <div
+            className="w-full max-w-[360px] rounded-2xl bg-bone p-5 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="text-center font-journal text-lg font-semibold text-ink">
+              Eliminar {removeConfirm.label}
+            </p>
+            <p className="mt-1.5 text-center font-ui text-sm text-ink/60">
+              {removeConfirm.count} {removeConfirm.count === 1 ? 'proyecto usa' : 'proyectos usan'}{' '}
+              esta categoría. Elige a dónde moverlos.
+            </p>
+
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {pieceTypes
+                .filter((pt) => pt.id !== removeConfirm.id)
+                .map((pt) => {
+                  const active = reassignTarget === pt.id
+                  const categoryColor = getCategoryColor(pt)
+                  const activeClassName = categoryColor ? categoryColor.tag : 'bg-ink text-bone'
+                  return (
+                    <button
+                      key={pt.id}
+                      type="button"
+                      onClick={() => setReassignTarget(pt.id)}
+                      className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-ui text-sm font-bold transition ${
+                        active ? activeClassName : 'border border-ink/15 text-ink/70'
+                      }`}
+                    >
+                      <span
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                          categoryColor ? categoryColor.bg : 'bg-ink/30'
+                        }`}
+                      />
+                      {pt.label}
+                    </button>
+                  )
+                })}
+            </div>
+
+            {reassignError && (
+              <p className="mt-3 text-center font-ui text-xs text-danger-deep">{reassignError}</p>
+            )}
+
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={confirmReassignAndRemove}
+                disabled={!reassignTarget || isReassigning}
+                className="rounded-full bg-danger py-2.5 font-ui text-sm font-bold text-bone transition active:scale-[0.98] disabled:opacity-40"
+              >
+                {isReassigning ? 'Moviendo...' : 'Eliminar y mover'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRemoveConfirm(null)}
+                disabled={isReassigning}
+                className="py-2 font-ui text-sm font-medium text-ink/50 transition hover:text-ink/70 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {discardConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => setDiscardConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-[320px] rounded-2xl bg-bone p-5 text-center shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="font-journal text-lg font-semibold text-ink">¿Descartar cambios?</p>
+            <p className="mt-1.5 font-ui text-sm text-ink/60">Se perderá lo que has escrito.</p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDiscardConfirmOpen(false)
+                  onClose()
+                }}
+                className="rounded-full bg-danger py-2.5 font-ui text-sm font-bold text-bone transition active:scale-[0.98]"
+              >
+                Descartar cambios
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiscardConfirmOpen(false)}
+                className="py-2 font-ui text-sm font-medium text-ink/50 transition hover:text-ink/70"
+              >
+                Seguir editando
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>,
     document.body,
   )

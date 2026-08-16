@@ -3,21 +3,34 @@ import { supabase } from '../lib/supabaseClient'
 import { DEFAULT_PIECE_TYPE_NAMES } from '../data/pieceTypes'
 
 function fromRow(row) {
-  return { id: row.id, label: row.name }
+  return { id: row.id, label: row.name, color: row.color ?? null }
 }
 
 // La primera vez que entra una usuaria nueva, custom_categories está vacía:
 // se siembran los nombres por defecto para que no vea la app en blanco.
+// `upsert` + `ignoreDuplicates` (apoyado en el unique de (user_id, name) de
+// schema.sql) en vez de `insert`: bajo StrictMode, este efecto puede
+// dispararse dos veces casi a la vez y ambas llamadas verían la tabla
+// vacía — sin esto, insertaban las 5 categorías por duplicado. Como
+// `ignoreDuplicates` hace que el `select()` posterior al upsert solo
+// devuelva las filas recién insertadas (no las que ya existían), se
+// vuelve a pedir el set completo aparte.
 async function seedDefaults(userId) {
   const rows = DEFAULT_PIECE_TYPE_NAMES.map((name) => ({
     user_id: userId,
     name,
   }))
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('custom_categories')
-    .insert(rows)
-    .select()
+    .upsert(rows, { onConflict: 'user_id,name', ignoreDuplicates: true })
   if (error) throw error
+
+  const { data, error: fetchError } = await supabase
+    .from('custom_categories')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true })
+  if (fetchError) throw fetchError
   return data.map(fromRow)
 }
 
@@ -72,9 +85,13 @@ export function usePieceTypes(userId) {
     )
     if (existing) return existing.id
 
+    // upsert (no insert): si el chequeo de arriba se salta por una carrera
+    // (dos pestañas, estado local desactualizado) y el nombre ya existe en
+    // la base para esta cuenta, el unique de (user_id, name) lo convierte
+    // en un no-op en vez de un error — y de todas formas devuelve la fila.
     const { data, error } = await supabase
       .from('custom_categories')
-      .insert({ user_id: userId, name: trimmed })
+      .upsert({ user_id: userId, name: trimmed }, { onConflict: 'user_id,name' })
       .select()
       .single()
     if (error) {
@@ -82,7 +99,11 @@ export function usePieceTypes(userId) {
       return null
     }
     const created = fromRow(data)
-    setPieceTypes((prev) => [...prev, created])
+    setPieceTypes((prev) =>
+      prev.some((pieceType) => pieceType.id === created.id)
+        ? prev
+        : [...prev, created],
+    )
     return created.id
   }
 
@@ -95,5 +116,27 @@ export function usePieceTypes(userId) {
     if (error) console.error(error)
   }
 
-  return { pieceTypes, addPieceType, removePieceType, loading }
+  // `color` es una de SYSTEM_COLOR_KEYS o null (vuelve al tratamiento
+  // neutro). No aplica a las categorías de fábrica con color fijo — eso se
+  // controla en la UI (ver isFixedCategoryColor), no aquí.
+  const updatePieceTypeColor = async (id, color) => {
+    setPieceTypes((prev) =>
+      prev.map((pieceType) =>
+        pieceType.id === id ? { ...pieceType, color } : pieceType,
+      ),
+    )
+    const { error } = await supabase
+      .from('custom_categories')
+      .update({ color })
+      .eq('id', id)
+    if (error) console.error(error)
+  }
+
+  return {
+    pieceTypes,
+    addPieceType,
+    removePieceType,
+    updatePieceTypeColor,
+    loading,
+  }
 }
