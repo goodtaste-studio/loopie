@@ -1,0 +1,221 @@
+/**
+ * Loopie — Design Tokens
+ * Fuente: Claude Design → "Loopie Handoff Desarrollo" (Sistema de marca v1.0, 2026)
+ * Alineado con loopie-design-tokens.md v1.
+ *
+ * Importado desde index.css y activo en toda pantalla marcada `.brand-v2`.
+ */
+
+@font-face {
+  font-family: 'Oswald';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/oswald-600.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/space-grotesk-variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('/fonts/fraunces-variable.woff2') format('woff2');
+}
+
+@theme {
+  /* ============================================================
+   * COLOR — 8 colores, bloques planos (sin degradé, sin mezcla, sin
+   * transparencia salvo los tintados al 12% ya especificados en
+   * componentes). La alegría nace del choque entre planos sólidos.
+   * ============================================================ */
+
+  /* Neutros — todo el texto en bloque va en ink o bone. Ningún acento
+     se usa para párrafos.
+     ⚠️ `ink` NO se declara aquí: el sistema anterior (Fredoka) ya usa
+     `--color-ink` con otro valor (#1a1a18), y ambos archivos conviven
+     mientras la migración es parcial. El valor nuevo (#3a342e) se
+     activa solo dentro de `.brand-v2` (ver más abajo) para no romper
+     las pantallas todavía no migradas. Cuando todo esté migrado,
+     mover `--color-ink: #3a342e` aquí y borrar `.brand-v2`. */
+  --color-bone: #efe8da; /* Hueso — fondo de app, texto sobre ink. También
+     fondo de tarjeta/superficie: no hay un color de tarjeta aparte —
+     solo estos 8 colores existen en el sistema. Las tarjetas se
+     distinguen del fondo de app únicamente por el borde. */
+
+  /* Acción — lima es LA ÚNICA acción/CTA + estado activo.
+     No es color de categoría. Máximo un uso destacado por pantalla.
+     Nunca dos limas juntas en un mismo grupo (p. ej. +1 y reset). */
+  --color-lime: #c8f031;
+
+  /* Estado secundario — eje aparte, independiente de la categoría del
+     proyecto. Reservado a estado "en pausa" y al fondo pleno del diario.
+     NO es color de categoría. */
+  --color-lavender: #9c93c4;
+
+  /* Categoría — 4 colores, fijos y no editables por proyecto de fábrica:
+     tomato→jersey, pine→top/cardigan, cobalt→bolso, mango→accesorio.
+     Aparecen PEQUEÑOS: chip, barra de progreso, tinte de tarjeta. NUNCA
+     como fondo grande de pantalla. Como texto sobre bone: bold y ≥16px
+     (mango/tomato no pasan AA en peso fino). */
+  --color-tomato: #f0512e; /* categoría jersey · también badge de notificación */
+  --color-cobalt: #263cc4; /* categoría bolso · también color de enlaces */
+  --color-mango: #f5a31a; /* categoría accesorio · en chip: tinte al 12% + texto mango-deep, igual que las otras 3 */
+  --color-pine: #00a86b; /* categoría top/cardigan · también estado "completado / racha" */
+
+  /* Fuera de los 8 colores de marca a propósito: `danger` es un rojo
+     tenue/desaturado, distinto de tomato (que ya es categoría +
+     notificación). Uso restringido a acciones destructivas (eliminar) y
+     mensajes de error — nunca como fondo grande, casi siempre borde/texto
+     tenue; solo el botón de confirmación final de un diálogo destructivo
+     puede usarlo como fondo sólido. Valor exacto fijado por el handoff
+     "Loopie Auth Login Registro" (antes #b3261e, aproximado — ahora es
+     el valor de marca real, no aproximar más). */
+  --color-danger: #a8362a;
+
+  /* Variante oscurecida de danger SOLO para texto sobre su propio tinte
+     (alerta de error, fondo hueso/rgba(168,54,42,0.09)) — mismo patrón que
+     tomato-deep/pine-deep/mango-deep: el matiz base no pasa AA a este
+     tamaño sobre un fondo tan claro. */
+  --color-danger-deep: #8f2e24;
+
+  /* Fuera de los 8 a propósito (mockup "Loopie P1 Lista v2"): superficie
+     de tarjeta ligeramente más clara que el fondo de app (bone), para que
+     la tarjeta se separe del canvas por color además de por sombra — no
+     reintroduce el `--color-card` que se quitó antes (ese violaba la
+     regla sin sustituir nada; este sí es una decisión explícita del
+     mockup vigente). Solo para el fondo de tarjetas de la lista de
+     proyectos, no un sustituto general de `bone`. */
+  --color-surface: #fffdf7;
+
+  /* Variantes oscurecidas de tomato/pine/mango SOLO para texto sobre su
+     propio tinte al 12% (chip de categoría) — a este tamaño el matiz base
+     no pasa AA (ver regla 4). Cobalt no necesita variante: ya es
+     suficientemente oscuro de por sí. No son colores nuevos de categoría,
+     son ajustes de contraste del mismo tomato/pine/mango. */
+  --color-tomato-deep: #ce3e1c;
+  --color-pine-deep: #00845a;
+
+  /* mango-deep: ya no es solo el ajuste de contraste de un chip más —
+     sustituye la antigua excepción de "fondo pleno + texto ink" para
+     Accesorio (revocada: las 4 categorías de fábrica deben verse
+     idénticas en tratamiento de chip). Mismo matiz que mango (h/s
+     iguales), solo más oscuro: contraste ≥4.5:1 sobre el tinte al 12%
+     tanto en superficie de tarjeta como en fondo bone. */
+  --color-mango-deep: #895806;
+
+  /* Variante oscurecida de lavanda, mismo motivo que arriba — para texto
+     sobre su propio tinte (badge "En pausa"). No es un color nuevo de
+     estado, sigue siendo el único eje de lavanda ya reservado a pausado. */
+  --color-lavender-deep: #6e679a;
+
+  /* Escala de ink para el Contador (handoff "Loopie P3 Contador"): tres
+     paradas fijas de tinta atenuada — no aproximar con opacidad de ink,
+     son valores planos que deben verse igual sobre bone y sobre surface.
+     ink-2 = subtítulos/labels secundarios · ink-3 = unidad del hero, +1/−1
+     y acciones terciarias · muted = texto atenuado (italic de estados). */
+  --color-ink-2: #8a8278;
+  --color-ink-3: #a79e90;
+  --color-muted: #b0a99c;
+
+  /* ============================================================
+   * TIPOGRAFÍA — reparto de roles fijo. Cargar SOLO los pesos listados,
+   * no usar otros.
+   *
+   * Import (Google Fonts):
+   * https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Space+Grotesk:wght@500;700&family=Fraunces:opsz,wght@9..144,400;9..144,600&display=swap
+   * ============================================================ */
+
+  /* Oswald · peso 600 únicamente — SOLO el wordmark "loopie" y el
+     monograma "lo" del icono de app. Nunca para UI general.
+     Tracking: -0.03em (wordmark) · -0.04em (icono, se abre a -0.02em
+     a ≤32px). */
+  --font-signature: 'Oswald', sans-serif;
+
+  /* Space Grotesk · 500 (labels/nav) y 700 (títulos/números) — toda la
+     UI: cifras, porcentajes, labels, botones, tabs, chips.
+     Labels/eyebrows en mayúsculas, letter-spacing 0.06em–0.24em según
+     tamaño. Cifras grandes: 700, letter-spacing -0.03em/-0.04em. */
+  --font-ui: 'Space Grotesk', sans-serif;
+
+  /* Fraunces (opsz variable) · 400 (texto largo) y 600 (títulos de
+     journal) — nombres de proyecto, texto de diario, frases con alma,
+     estados vacíos. Única familia con cursiva expresiva (italic),
+     reservada a la voz personal de la usuaria. */
+  --font-journal: 'Fraunces', serif;
+}
+
+/* Activa el `ink` nuevo (#3a342e) y la fuente base Space Grotesk
+   ("toda la UI") solo dentro de las pantallas ya migradas a este
+   sistema. Fraunces/Oswald siguen aplicándose explícitos vía
+   `font-journal`/`font-signature` donde corresponda (nombres de
+   proyecto, wordmark). Ampliar el alcance de esta clase (o borrarla y
+   mover estos valores al @theme de arriba) a medida que se migran más
+   pantallas — ver nota junto a `--color-bone`. */
+/* `font-family` explícito, no solo la variable: si solo redeclaramos
+   `--font-sans`, cualquier texto SIN clase de fuente propia (font-ui,
+   font-journal, font-signature) sigue heredando font-family desde
+   html/body, congelado en Fredoka desde fuera del scope de esta clase —
+   el override de la variable nunca llega a aplicarse. Con esta línea,
+   ese texto por defecto también cae en Space Grotesk dentro de las
+   pantallas migradas. */
+.brand-v2 {
+  --color-ink: #3a342e;
+  --font-sans: 'Space Grotesk', sans-serif;
+  font-family: var(--font-sans);
+}
+
+/**
+ * ============================================================
+ * REGLAS OBLIGATORIAS (gobiernan el uso de los tokens de arriba)
+ * ============================================================
+ *
+ * 1. Neutros = texto. Todo texto en bloque va en ink o bone. Ningún
+ *    acento se usa para párrafos.
+ *
+ * 2. Lima = acción única. Reservada al CTA / dato protagonista.
+ *    Máximo un uso destacado por pantalla.
+ *
+ * 3. Lavanda = estado secundario (ej. "en pausa"), un eje aparte que
+ *    NO está ligado a ninguna categoría de proyecto.
+ *
+ * 4. Categoría = tomato, cobalt, mango, pine (4 colores, fijos por
+ *    tipo de pieza de fábrica). Lima y lavanda quedan fuera de esta
+ *    categoría.
+ *    - Aparecen PEQUEÑOS: chip, barra de progreso, tinte de tarjeta.
+ *    - NUNCA como fondo grande de pantalla.
+ *    - Como texto sobre bone: bold y ≥16px (mango y tomato no pasan
+ *      AA en peso fino).
+ *    - Chip de categoría: SIEMPRE fondo al 12% + texto a color pleno,
+ *      las 4 categorías por igual — sin excepciones. Tomato, pine y
+ *      mango usan su variante oscurecida (tomato-deep/pine-deep/
+ *      mango-deep) como texto porque el matiz base no pasa AA a este
+ *      tamaño; cobalt usa su propio tono, ya es suficientemente oscuro.
+ *      (Antes mango tenía una excepción de fondo pleno + texto ink —
+ *      revocada: rompía la consistencia visual entre categorías sin
+ *      necesidad, el problema de contraste se resuelve con mango-deep.)
+ *
+ * 5. Prohibido: fucsia (#E63C8B, descartado del core) y "rosa chicle"
+ *    como color estructural — el rosa chicle (sin hex fijo) se reserva
+ *    a easter eggs puntuales (animaciones de celebración, contenido de
+ *    redes), nunca UI estructural.
+ *
+ * ------------------------------------------------------------------
+ * Decisiones de producto relacionadas (no son tokens, pero afectan a
+ * cómo se usan cuando se implementen):
+ * - Categorías de fábrica con color fijo y no editable:
+ *   jersey → tomato · top/cardigan → pine · bolso → cobalt ·
+ *   accesorio → mango.
+ * - `custom_categories`: selector limitado a estos 8 colores del
+ *   sistema. Nunca input de color libre/hex.
+ * - Un color puede repetirse entre categorías distintas (no hace
+ *   falta forzar unicidad).
+ * ============================================================
+ */

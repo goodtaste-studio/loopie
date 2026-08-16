@@ -1,19 +1,55 @@
 @import "tailwindcss";
+@import "./design-tokens.css";
 
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/fredoka-variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Mono';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/playfair-display-400.woff2') format('woff2');
+  src: url('/fonts/space-mono-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/space-mono-700.woff2') format('woff2');
 }
 
 @theme {
   --color-cream: #f5f2eb;
-  --color-ink: #1c1c1a;
-  --color-brand-red: #ff3d00;
-  --color-brand-yellow: #ffe500;
-  --color-brand-cobalt: #0057ff;
+  --color-ink: #1a1a18;
+  --color-brand-orange: #fe8022;
+  --color-brand-cobalt: #4680b2;
   --color-placeholder: #d5d2ca;
-  --font-display: 'Playfair Display', serif;
+  --font-sans: 'Fredoka', ui-sans-serif, sans-serif;
+  --font-display: 'Fredoka', ui-sans-serif, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
 }
+
+/* Animaciones del Contador (P3 — handoff "Loopie P3 Contador"). */
+@keyframes cpop {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+@keyframes csheet {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes ctoast {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.animate-counter-pop { animation: cpop 0.28s ease; }
+.animate-counter-sheet { animation: csheet 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.animate-counter-toast { animation: ctoast 0.2s ease; }
