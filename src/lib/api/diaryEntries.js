@@ -1,7 +1,13 @@
 import { supabase } from '../supabaseClient'
 
+// `created_at` ya es timestamptz (hora completa) en el schema — antes se
+// recortaba a solo fecha (`date`) porque nada la necesitaba. `createdAt`
+// conserva el timestamp íntegro para el sello "Hoy · 14:20" del Diario
+// (handoff `design_handoff_crear_diario_materiales`); `date` se queda
+// tal cual porque ProjectDetailPage.jsx todavía la usa para el cómputo
+// de "días trabajados" y el resumen de última entrada.
 function fromRow(row) {
-  return { id: row.id, note: row.content, date: row.created_at.slice(0, 10) }
+  return { id: row.id, note: row.content, date: row.created_at.slice(0, 10), createdAt: row.created_at }
 }
 
 export async function fetchDiaryEntries(projectId) {

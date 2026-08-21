@@ -151,7 +151,7 @@ function App() {
           }
         />
         <Route
-          path="/proyectos/:id/actividad"
+          path="/proyectos/:id/diario"
           element={
             <RequireSession auth={auth}>
               {dataLoading ? (
