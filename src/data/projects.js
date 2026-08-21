@@ -6,9 +6,13 @@ export const RECIPIENT_META = {
 
 export const RECIPIENTS = Object.keys(RECIPIENT_META)
 
+// Etiquetas en español ("Ganchillo"/"Dos agujas") — antes solo vivían
+// hardcodeadas ad-hoc en ProjectDetailPage/CounterPage mientras este
+// archivo decía "Crochet"/"Knitting" en inglés; unificado aquí como
+// fuente única (handoff `design_handoff_crear_diario_materiales`).
 export const CRAFT_TYPE_META = {
-  crochet: { label: 'Crochet' },
-  knitting: { label: 'Knitting' },
+  crochet: { label: 'Ganchillo' },
+  knitting: { label: 'Dos agujas' },
 }
 
 export const CRAFT_TYPES = Object.keys(CRAFT_TYPE_META)

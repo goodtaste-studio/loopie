@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { DIFFICULTY_META, RECIPIENT_META } from '../data/projects'
+import { CRAFT_TYPE_META, DIFFICULTY_META, RECIPIENT_META } from '../data/projects'
 import { getCategoryColor } from '../data/pieceTypes'
 import { STATUS_V2, StatusIcon } from '../components/StatusBadge'
 import { fetchCounterSections } from '../lib/api/counterSections'
@@ -201,7 +201,7 @@ function ProjectDetailPage({
   const categoryColor = getCategoryColor(projectPieceType)
   const recipientLabel = RECIPIENT_META[project.recipient]?.label
   const difficultyLabel = DIFFICULTY_META[project.difficulty]?.label
-  const craftTypeLabel = project.craftType === 'knitting' ? 'Dos agujas' : 'Ganchillo'
+  const craftTypeLabel = CRAFT_TYPE_META[project.craftType]?.label ?? ''
   const isPaused = project.status === 'pausado'
   const isActiveLike = project.status === 'en_progreso' || project.status === 'sin_empezar' || project.status === 'pausado'
 
