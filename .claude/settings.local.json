@@ -24,7 +24,9 @@
       "Bash(python3)",
       "Bash(python3 -c ' *)",
       "Bash(cat /tmp/oswald600_b64.txt | wc -c)",
-      "Bash(rm -f /tmp/oswald600_b64.txt *)"
+      "Bash(rm -f /tmp/oswald600_b64.txt *)",
+      "Bash(git add *)",
+      "Bash(git status *)"
     ]
   }
 }
