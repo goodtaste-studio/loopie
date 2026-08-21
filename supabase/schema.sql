@@ -326,6 +326,28 @@ create table if not exists public.materials (
 alter table public.materials add column if not exists type text not null default 'otro'
   check (type in ('hilo', 'agujas', 'ganchillo', 'tijeras', 'marcadores', 'otro'));
 
+-- "Conseguido" (checkbox de Materiales): antes era `useState` local del
+-- componente y se perdía al recargar la página — ahora persiste por fila.
+alter table public.materials add column if not exists acquired boolean not null default false;
+
+-- Cantidad y precio vivían como texto libre: sin poder sumar, ordenar, ni
+-- validar formato ("diez" era tan válido como "10"). Migran a numeric.
+-- El USING intenta parsear cada valor existente; lo que no sea un número
+-- limpio (una nota tipo "un par" o "10€ aprox") se pierde a null en vez de
+-- romper la migración — no había forma de recuperar esos casos con
+-- garantías. Sin default ni not null: la ausencia de dato es null, no 0.
+alter table public.materials
+  alter column quantity drop default,
+  alter column quantity type numeric using (
+    case when quantity ~ '^-?[0-9]+(\.[0-9]+)?$' then quantity::numeric else null end
+  ),
+  alter column quantity drop not null,
+  alter column price drop default,
+  alter column price type numeric using (
+    case when price ~ '^-?[0-9]+(\.[0-9]+)?$' then price::numeric else null end
+  ),
+  alter column price drop not null;
+
 create index if not exists materials_project_id_idx on public.materials(project_id);
 
 alter table public.materials enable row level security;

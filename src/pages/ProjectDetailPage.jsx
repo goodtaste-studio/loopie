@@ -413,7 +413,7 @@ function ProjectDetailPage({
             </Link>
 
             <Link
-              to={`/proyectos/${id}/actividad?tab=materiales`}
+              to={`/proyectos/${id}/materiales`}
               className="flex items-center gap-[15px] rounded-[18px] bg-surface p-[17px] shadow-[0_3px_14px_rgba(58,52,46,0.07),0_1px_2px_rgba(58,52,46,0.04)] transition hover:-translate-y-0.5 hover:shadow-md"
             >
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-ink/[0.07]">

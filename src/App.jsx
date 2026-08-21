@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
-import ProjectWorkspacePage from './pages/ProjectWorkspacePage'
+import DiaryPage from './pages/DiaryPage'
+import MaterialsPage from './pages/MaterialsPage'
 import CounterPage from './pages/CounterPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
@@ -157,7 +158,19 @@ function App() {
               {dataLoading ? (
                 <CenteredMessage>Cargando...</CenteredMessage>
               ) : (
-                <ProjectWorkspacePage projects={projects} />
+                <DiaryPage projects={projects} />
+              )}
+            </RequireSession>
+          }
+        />
+        <Route
+          path="/proyectos/:id/materiales"
+          element={
+            <RequireSession auth={auth}>
+              {dataLoading ? (
+                <CenteredMessage>Cargando...</CenteredMessage>
+              ) : (
+                <MaterialsPage projects={projects} />
               )}
             </RequireSession>
           }
