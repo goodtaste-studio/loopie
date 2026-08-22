@@ -125,6 +125,14 @@
   --color-ink-3: #a79e90;
   --color-muted: #b0a99c;
 
+  /* Texto secundario sobre claro (frases de apoyo, subtítulos largos) —
+     ya se usaba hardcodeado como `text-[#5A544C]` en un puñado de
+     pantallas (auth, tarjetas de Compartir); se formaliza aquí como
+     token para no repetir el hex por elemento (handoff
+     `design_handoff_p3_tarjetas_compartir`). No sustituye a ink-2/ink-3:
+     es un peso más oscuro, para texto que compite más con el fondo. */
+  --color-ink-secondary: #5a544c;
+
   /* ============================================================
    * TIPOGRAFÍA — reparto de roles fijo. Cargar SOLO los pesos listados,
    * no usar otros.

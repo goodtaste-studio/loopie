@@ -100,3 +100,14 @@ export function getCategoryColor(pieceType) {
 export function isFixedCategoryColor(pieceTypeLabel) {
   return Boolean(CATEGORY_COLOR_BY_NAME[pieceTypeLabel])
 }
+
+// Mismo criterio de resolución que getCategoryColor, pero devuelve la
+// CLAVE (tomato/cobalt/mango/pine) en vez del objeto de clases —
+// necesaria donde hace falta componer utilidades Tailwind dinámicas
+// (p. ej. `bg-tomato/16`) que CATEGORY_COLOR_META no expone directamente
+// (handoff `design_handoff_p3_tarjetas_compartir`).
+export function getCategoryColorKey(pieceType) {
+  if (!pieceType) return null
+  const fixedColorKey = CATEGORY_COLOR_BY_NAME[pieceType.label]
+  return fixedColorKey || pieceType.color || null
+}
