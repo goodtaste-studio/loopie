@@ -308,6 +308,53 @@ create policy "delete diary of own projects" on public.diary_entries
   );
 
 -- ============================================================
+-- DIARY PHOTOS — cero o varias fotos por entrada del Diario
+-- (handoff "Diario fotográfico"). Fila por foto, no columna array: mismo
+-- criterio relacional que counter_sections/materials en vez de jsonb.
+-- No hay policy de update: una foto no se edita, solo se añade o se
+-- borra (quitar una en el compositor antes de guardar es solo estado
+-- local hasta el submit).
+-- ============================================================
+create table if not exists public.diary_photos (
+  id uuid primary key default gen_random_uuid(),
+  diary_entry_id uuid not null references public.diary_entries(id) on delete cascade,
+  url text not null,
+  position integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists diary_photos_entry_id_idx on public.diary_photos(diary_entry_id);
+
+alter table public.diary_photos enable row level security;
+
+drop policy if exists "select photos of own diary entries" on public.diary_photos;
+create policy "select photos of own diary entries" on public.diary_photos
+  for select using (
+    exists (select 1 from public.diary_entries
+            join public.projects on projects.id = diary_entries.project_id
+            where diary_entries.id = diary_photos.diary_entry_id
+            and projects.user_id = auth.uid())
+  );
+
+drop policy if exists "insert photos for own diary entries" on public.diary_photos;
+create policy "insert photos for own diary entries" on public.diary_photos
+  for insert with check (
+    exists (select 1 from public.diary_entries
+            join public.projects on projects.id = diary_entries.project_id
+            where diary_entries.id = diary_photos.diary_entry_id
+            and projects.user_id = auth.uid())
+  );
+
+drop policy if exists "delete photos of own diary entries" on public.diary_photos;
+create policy "delete photos of own diary entries" on public.diary_photos
+  for delete using (
+    exists (select 1 from public.diary_entries
+            join public.projects on projects.id = diary_entries.project_id
+            where diary_entries.id = diary_photos.diary_entry_id
+            and projects.user_id = auth.uid())
+  );
+
+-- ============================================================
 -- MATERIALS
 -- ============================================================
 create table if not exists public.materials (
@@ -457,6 +504,33 @@ drop policy if exists "users delete own cover images" on storage.objects;
 create policy "users delete own cover images" on storage.objects
   for delete using (
     bucket_id = 'project-covers'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+-- ============================================================
+-- STORAGE: bucket público para fotos del Diario (mismo patrón que
+-- project-covers) — sin policy de update, una foto subida no se
+-- reemplaza, se borra y se sube otra.
+-- ============================================================
+insert into storage.buckets (id, name, public)
+values ('diary-photos', 'diary-photos', true)
+on conflict (id) do nothing;
+
+drop policy if exists "public read of diary photos" on storage.objects;
+create policy "public read of diary photos" on storage.objects
+  for select using (bucket_id = 'diary-photos');
+
+drop policy if exists "users upload own diary photos" on storage.objects;
+create policy "users upload own diary photos" on storage.objects
+  for insert with check (
+    bucket_id = 'diary-photos'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "users delete own diary photos" on storage.objects;
+create policy "users delete own diary photos" on storage.objects
+  for delete using (
+    bucket_id = 'diary-photos'
     and auth.uid()::text = (storage.foldername(name))[1]
   );
 

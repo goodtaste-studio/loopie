@@ -158,7 +158,7 @@ function App() {
               {dataLoading ? (
                 <CenteredMessage>Cargando...</CenteredMessage>
               ) : (
-                <DiaryPage projects={projects} />
+                <DiaryPage projects={projects} userId={userId} />
               )}
             </RequireSession>
           }

@@ -6,14 +6,27 @@ import { supabase } from '../supabaseClient'
 // (handoff `design_handoff_crear_diario_materiales`); `date` se queda
 // tal cual porque ProjectDetailPage.jsx todavía la usa para el cómputo
 // de "días trabajados" y el resumen de última entrada.
+// `diary_photos` viene embebido vía el join automático de PostgREST (FK
+// diary_photos.diary_entry_id -> diary_entries.id) — una sola consulta,
+// sin N+1. Se ordena por `position` para respetar el orden en que se
+// añadieron dentro del compositor.
 function fromRow(row) {
-  return { id: row.id, note: row.content, date: row.created_at.slice(0, 10), createdAt: row.created_at }
+  const photos = [...(row.diary_photos ?? [])]
+    .sort((a, b) => a.position - b.position)
+    .map((p) => ({ id: p.id, url: p.url }))
+  return {
+    id: row.id,
+    note: row.content,
+    date: row.created_at.slice(0, 10),
+    createdAt: row.created_at,
+    photos,
+  }
 }
 
 export async function fetchDiaryEntries(projectId) {
   const { data, error } = await supabase
     .from('diary_entries')
-    .select('*')
+    .select('*, diary_photos(id, url, position)')
     .eq('project_id', projectId)
     .order('created_at', { ascending: true })
   if (error) throw error
@@ -43,5 +56,22 @@ export async function updateDiaryEntry(id, note) {
 
 export async function deleteDiaryEntry(id) {
   const { error } = await supabase.from('diary_entries').delete().eq('id', id)
+  if (error) throw error
+}
+
+// Una fila por foto — se añaden y se borran, nunca se editan (ver nota
+// en schema.sql). `position` fija el orden dentro de la entrada.
+export async function addDiaryPhoto(diaryEntryId, url, position) {
+  const { data, error } = await supabase
+    .from('diary_photos')
+    .insert({ diary_entry_id: diaryEntryId, url, position })
+    .select()
+    .single()
+  if (error) throw error
+  return { id: data.id, url: data.url }
+}
+
+export async function deleteDiaryPhoto(id) {
+  const { error } = await supabase.from('diary_photos').delete().eq('id', id)
   if (error) throw error
 }
