@@ -261,6 +261,11 @@ create policy "delete sections of own projects" on public.counter_sections
             and projects.user_id = auth.uid())
   );
 
+-- Nombre opcional para diferenciar secciones guardadas ("Manga", "Cuello"...)
+-- del "Sección {n}" genérico que se calculaba solo por posición en la
+-- lista. Null = sigue mostrando el nombre genérico.
+alter table public.counter_sections add column if not exists name text;
+
 -- ============================================================
 -- DIARY ENTRIES
 -- ============================================================

@@ -8,6 +8,7 @@ function fromRow(row) {
     id: row.id,
     from: row.from_count,
     to: row.to_count,
+    name: row.name ?? null,
     createdAt: row.created_at,
   }
 }
@@ -26,6 +27,20 @@ export async function createCounterSection(projectId, { from, to }) {
   const { data, error } = await supabase
     .from('counter_sections')
     .insert({ project_id: projectId, from_count: from, to_count: to })
+    .select()
+    .single()
+  if (error) throw error
+  return fromRow(data)
+}
+
+// Renombrar una sección guardada ("Manga", "Cuello"...) — update dedicado
+// y mínimo, no toca from_count/to_count. `name` vacío/null vuelve a
+// mostrar el "Sección {n}" genérico calculado por posición.
+export async function renameCounterSection(id, name) {
+  const { data, error } = await supabase
+    .from('counter_sections')
+    .update({ name })
+    .eq('id', id)
     .select()
     .single()
   if (error) throw error

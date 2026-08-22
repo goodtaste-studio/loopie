@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCategoryColor } from '../data/pieceTypes'
-import { fetchCounterSections, createCounterSection } from '../lib/api/counterSections'
+import { fetchCounterSections, createCounterSection, renameCounterSection } from '../lib/api/counterSections'
 import BottomNav from '../components/BottomNav'
 import ProjectFormModal from '../components/ProjectFormModal'
 
@@ -128,6 +128,15 @@ function FreeIcon() {
   )
 }
 
+function PencilIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[13px] w-[13px]">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  )
+}
+
 function BookmarkIcon() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
@@ -156,6 +165,8 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
+  const [editingSectionId, setEditingSectionId] = useState(null)
+  const [editingName, setEditingName] = useState('')
   const toastTimerRef = useRef(null)
 
   useEffect(() => {
@@ -232,6 +243,22 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
     setSectionStart(current)
     persist({ sectionStart: current })
     showToast('Sección guardada')
+  }
+
+  const startRename = (sec) => {
+    setEditingName(sec.name ?? '')
+    setEditingSectionId(sec.id)
+  }
+
+  // Vacío/solo-espacios vuelve a null (mostrará el "Sección {n}" genérico
+  // otra vez) en vez de guardar una cadena vacía como si fuera un nombre.
+  const saveRename = (sec) => {
+    const trimmed = editingName.trim()
+    const nextName = trimmed || null
+    setEditingSectionId(null)
+    if (nextName === (sec.name ?? null)) return
+    setSections((prev) => prev.map((s) => (s.id === sec.id ? { ...s, name: nextName } : s)))
+    renameCounterSection(sec.id, nextName).catch(console.error)
   }
 
   const sectionsCount = sections.length
@@ -400,7 +427,30 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
                         {n}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="font-ui text-[9.5px] uppercase tracking-[0.12em] text-ink-2">Sección {n}</div>
+                        {editingSectionId === sec.id ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editingName}
+                            onChange={(event) => setEditingName(event.target.value)}
+                            onBlur={() => saveRename(sec)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') event.currentTarget.blur()
+                              if (event.key === 'Escape') setEditingSectionId(null)
+                            }}
+                            placeholder={`Sección ${n}`}
+                            className="-my-0.5 w-full border-b border-ink/25 bg-transparent font-ui text-[9.5px] uppercase tracking-[0.12em] text-ink outline-none"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => startRename(sec)}
+                            className="inline-flex items-center gap-1 font-ui text-[9.5px] uppercase tracking-[0.12em] text-ink-2"
+                          >
+                            {sec.name || `Sección ${n}`}
+                            <PencilIcon />
+                          </button>
+                        )}
                         <div className="font-journal text-[17px] font-semibold text-ink">
                           {sec.from}–{sec.to}
                         </div>
