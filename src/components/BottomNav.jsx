@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 const TABS = [
   { id: 'proyectos', to: '/', label: 'Proyectos', shape: 'rounded-[5px]' },
   { id: 'contador', to: '/contador', label: 'Contador', shape: 'rounded-full' },
-  { id: 'perfil', to: '/cuenta', label: 'Perfil', shape: 'rounded-[3px]' },
+  { id: 'ajustes', to: '/ajustes', label: 'Ajustes', shape: 'rounded-[3px]' },
 ]
 
 // `active` es opcional: en P1 y el Contador libre marca su propia pestaña;

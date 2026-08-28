@@ -7,6 +7,7 @@ import {
   isFixedCategoryColor,
 } from '../data/pieceTypes'
 import BottomSheet from '../components/BottomSheet'
+import BottomNav from '../components/BottomNav'
 
 // Nombre legible de cada hue — solo se usa aquí y en el bottom sheet de
 // color (handoff `06-Ajustes-Categorias`, variante 1A confirmada).
@@ -155,13 +156,13 @@ function CategoriesSettingsPage({ pieceTypes, onUpdatePieceTypeColor }) {
         <div className="flex items-center gap-3 px-5 pt-4 sm:px-6">
           <button
             type="button"
-            onClick={() => navigate('/cuenta')}
-            aria-label="Volver a Cuenta"
+            onClick={() => navigate('/ajustes')}
+            aria-label="Volver a Ajustes"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink/[0.07] text-ink transition hover:bg-ink/[0.12]"
           >
             <BackIcon />
           </button>
-          <span className="font-ui text-[13px] font-medium text-[#6F675D]">Cuenta</span>
+          <span className="font-ui text-[13px] font-medium text-[#6F675D]">Ajustes</span>
         </div>
 
         <div className="flex flex-1 flex-col px-6 pb-8 pt-6 sm:px-8">
@@ -201,6 +202,8 @@ function CategoriesSettingsPage({ pieceTypes, onUpdatePieceTypeColor }) {
           </p>
         </div>
       </div>
+
+      <BottomNav active="ajustes" />
 
       <ColorSheet
         key={editingPieceType?.id ?? 'none'}

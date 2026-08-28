@@ -13,6 +13,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import AccountPage from './pages/AccountPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import CategoriesSettingsPage from './pages/CategoriesSettingsPage'
+import SettingsHubPage from './pages/SettingsHubPage'
 import { useAuth } from './hooks/useAuth'
 import { usePieceTypes } from './hooks/usePieceTypes'
 import { useProjects } from './hooks/useProjects'
@@ -221,6 +222,10 @@ function App() {
           }
         />
         <Route
+          path="/ajustes"
+          element={!userId ? <Navigate to="/login" replace /> : <SettingsHubPage />}
+        />
+        <Route
           path="/cuenta"
           element={
             !userId ? (
@@ -237,7 +242,7 @@ function App() {
           }
         />
         <Route
-          path="/cuenta/categorias"
+          path="/ajustes/categorias"
           element={
             !userId ? (
               <Navigate to="/login" replace />
