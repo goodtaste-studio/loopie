@@ -279,8 +279,8 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
         </button>
         <div className="flex min-w-0 flex-1 flex-col items-center gap-[3px] px-2 text-center">
           <span className="min-w-0 truncate font-journal text-base font-semibold text-ink">{project.name}</span>
-          <span className="inline-flex items-center gap-1.5 font-ui text-[9px] font-bold uppercase tracking-[0.14em] text-ink-2">
-            <span className={`h-[5px] w-[5px] shrink-0 rounded-full ${accentBg}`} />
+          <span className="inline-flex items-center gap-1.5 font-ui text-[9px] font-bold uppercase tracking-[0.14em] text-[#7A736A]">
+            <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#7A736A]" />
             {pieceType?.label ? `${pieceType.label} · ` : ''}
             {STATUS_WORD[project.status] ?? project.status}
           </span>
@@ -312,7 +312,7 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
             </div>
             <div className="my-[22px] h-[5px] w-[220px] overflow-hidden rounded-[4px] bg-ink/10">
               <div
-                className={`h-full rounded-[4px] transition-[width] duration-300 ${accentBg}`}
+                className="h-full rounded-[4px] bg-ink transition-[width] duration-300"
                 style={{ width: `${pct}%` }}
               />
             </div>
