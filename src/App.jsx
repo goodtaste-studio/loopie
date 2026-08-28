@@ -12,6 +12,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import AccountPage from './pages/AccountPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
+import CategoriesSettingsPage from './pages/CategoriesSettingsPage'
 import { useAuth } from './hooks/useAuth'
 import { usePieceTypes } from './hooks/usePieceTypes'
 import { useProjects } from './hooks/useProjects'
@@ -233,6 +234,19 @@ function App() {
           path="/cuenta/cambiar-contrasena"
           element={
             !userId ? <Navigate to="/login" replace /> : <ChangePasswordPage auth={auth} />
+          }
+        />
+        <Route
+          path="/cuenta/categorias"
+          element={
+            !userId ? (
+              <Navigate to="/login" replace />
+            ) : (
+              <CategoriesSettingsPage
+                pieceTypes={pieceTypes}
+                onUpdatePieceTypeColor={updatePieceTypeColor}
+              />
+            )
           }
         />
       </Routes>

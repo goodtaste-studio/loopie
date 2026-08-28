@@ -32,6 +32,17 @@ function TrashIcon() {
   )
 }
 
+function PaletteIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0">
+      <path d="M12 21a9 9 0 1 1 0-18c4.97 0 9 3.5 9 7.5 0 2.49-2.01 3.5-4 3.5h-1.5a1.5 1.5 0 0 0-1 2.6c.3.3.5.7.5 1.2 0 1.2-1.34 2.2-3 3.2Z" />
+      <circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="16.5" cy="10.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 function ChevronIcon() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px] shrink-0 text-[#8A837A]">
@@ -285,6 +296,18 @@ function AccountPage({ auth, projectsCount }) {
               </div>
             </>
           )}
+
+          <div className="mb-3 mt-9 pl-0.5 font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">
+            Personalización
+          </div>
+          <div className="overflow-hidden rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface">
+            <SettingsRow
+              icon={<PaletteIcon />}
+              label="Categorías"
+              chevron
+              onClick={() => navigate('/cuenta/categorias')}
+            />
+          </div>
         </div>
       </div>
 
