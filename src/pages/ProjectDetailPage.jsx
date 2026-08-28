@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CRAFT_TYPE_META, DIFFICULTY_META, RECIPIENT_META } from '../data/projects'
-import { getCategoryColor } from '../data/pieceTypes'
 import { STATUS_V2, StatusIcon } from '../components/StatusBadge'
 import { fetchCounterSections } from '../lib/api/counterSections'
 import { fetchDiaryEntries } from '../lib/api/diaryEntries'
@@ -22,15 +21,6 @@ function ChevronRight() {
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-[17px] w-[17px] shrink-0 text-[#B0A99C]">
       <polyline points="9 5 16 12 9 19" />
     </svg>
-  )
-}
-
-function CategoryChip({ categoryColor, label }) {
-  if (!label) return null
-  return (
-    <span className={`rounded-md px-[10px] py-[5px] font-ui text-[10px] font-bold uppercase tracking-[0.11em] ${categoryColor ? categoryColor.tag : 'bg-ink/10 text-ink'}`}>
-      {label}
-    </span>
   )
 }
 
@@ -198,7 +188,6 @@ function ProjectDetailPage({
 
   const projectPieceType = pieceTypes.find((pt) => pt.id === project.pieceType)
   const pieceTypeLabel = projectPieceType?.label
-  const categoryColor = getCategoryColor(projectPieceType)
   const recipientLabel = RECIPIENT_META[project.recipient]?.label
   const difficultyLabel = DIFFICULTY_META[project.difficulty]?.label
   const craftTypeLabel = CRAFT_TYPE_META[project.craftType]?.label ?? ''
@@ -316,7 +305,6 @@ function ProjectDetailPage({
 
         <div className="px-4 pb-8 pt-0.5 sm:px-6">
           <div className="mb-3.5 flex flex-wrap items-center gap-2">
-            <CategoryChip categoryColor={categoryColor} label={pieceTypeLabel} />
             <StateChip status={project.status} />
           </div>
 
@@ -335,7 +323,7 @@ function ProjectDetailPage({
 
             <div className="my-4 h-[9px] w-full overflow-hidden rounded-[5px] bg-ink/10">
               <div
-                className={`h-full rounded-[5px] ${categoryColor ? categoryColor.bg : 'bg-ink'}`}
+                className="h-full rounded-[5px] bg-ink"
                 style={{ width: hasTarget ? `${pct}%` : '0%' }}
               />
             </div>
@@ -356,11 +344,7 @@ function ProjectDetailPage({
                 <button
                   type="button"
                   onClick={goToCounter}
-                  className={`mt-4 flex w-full items-center justify-center gap-2 rounded-[13px] py-[13px] font-ui text-[13.5px] font-bold tracking-[0.03em] transition active:scale-[0.98] ${
-                    isPaused
-                      ? 'bg-cobalt text-[#F3F1FB] shadow-[0_6px_16px_rgba(38,60,196,0.28)]'
-                      : 'bg-ink text-lime shadow-[0_6px_16px_rgba(58,52,46,0.22)]'
-                  }`}
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-[13px] bg-lime py-[13px] font-ui text-[13.5px] font-bold tracking-[0.03em] text-ink shadow-[0_8px_22px_rgba(200,240,49,0.4),0_2px_6px_rgba(58,52,46,0.1)] transition active:scale-[0.98]"
                 >
                   {isPaused ? (
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[17px] w-[17px]">
@@ -387,7 +371,7 @@ function ProjectDetailPage({
               to={`/proyectos/${id}/diario`}
               className="flex items-center gap-[15px] rounded-[18px] bg-surface p-[17px] shadow-[0_3px_14px_rgba(58,52,46,0.07),0_1px_2px_rgba(58,52,46,0.04)] transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] ${categoryColor ? categoryColor.tag : 'bg-ink/10 text-[#6F675D]'}`}>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-ink/[0.08] text-ink">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[21px] w-[21px]">
                   <path d="M4 5h16" />
                   <path d="M4 12h16" />
@@ -416,8 +400,8 @@ function ProjectDetailPage({
               to={`/proyectos/${id}/materiales`}
               className="flex items-center gap-[15px] rounded-[18px] bg-surface p-[17px] shadow-[0_3px_14px_rgba(58,52,46,0.07),0_1px_2px_rgba(58,52,46,0.04)] transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-ink/[0.07]">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6F675D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[21px] w-[21px]">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-ink/[0.08] text-ink">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[21px] w-[21px]">
                   <circle cx="7" cy="8" r="3.5" />
                   <path d="M10 8c4 0 7 2 7 6v3" />
                   <circle cx="17" cy="17" r="2" />
@@ -448,6 +432,10 @@ function ProjectDetailPage({
             Ficha
           </div>
           <div className="flex flex-col gap-[13px] rounded-2xl bg-ink/[0.045] px-[18px] py-4">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="font-ui text-xs tracking-[0.03em] text-[#8A8278]">Categoría</span>
+              <span className="text-right font-journal text-[15px] text-ink">{pieceTypeLabel}</span>
+            </div>
             <div className="flex items-baseline justify-between gap-4">
               <span className="font-ui text-xs tracking-[0.03em] text-[#8A8278]">Técnica</span>
               <span className="text-right font-journal text-[15px] text-ink">{craftTypeLabel}</span>

@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { getCategoryColor } from '../data/pieceTypes'
 import { formatRelativeTime } from '../lib/formatRelativeTime'
 import { STATUS_V2, StatusIcon } from './StatusBadge'
 
@@ -15,7 +14,6 @@ const CARD_SHADOW =
 function ProjectCard({ project, pieceTypes }) {
   const pieceType = pieceTypes.find((pt) => pt.id === project.pieceType)
   const pieceTypeLabel = pieceType?.label
-  const categoryColor = getCategoryColor(pieceType)
   const isPaused = project.status === 'pausado'
   const cardClassName = `brand-v2 block rounded-[20px] bg-surface p-[18px] ${CARD_SHADOW} transition hover:-translate-y-0.5 hover:shadow-md`
 
@@ -23,11 +21,6 @@ function ProjectCard({ project, pieceTypes }) {
     return (
       <Link to={`/proyectos/${project.id}`} className={cardClassName}>
         <div className="flex items-center gap-3.5">
-          <span
-            className={`h-3 w-3 shrink-0 rounded-full ${
-              categoryColor ? categoryColor.bg : 'bg-ink/30'
-            }`}
-          />
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-journal text-[22px] font-semibold leading-snug text-ink">
               {project.name}
@@ -44,7 +37,6 @@ function ProjectCard({ project, pieceTypes }) {
     )
   }
 
-  const fillClassName = isPaused ? 'bg-lavender' : categoryColor ? categoryColor.bg : 'bg-ink'
   const current = project.currentCount ?? 0
   const timeLabel = formatRelativeTime(project.lastActivityAt)
 
@@ -59,26 +51,19 @@ function ProjectCard({ project, pieceTypes }) {
 
   return (
     <Link to={`/proyectos/${project.id}`} className={cardClassName}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {pieceTypeLabel && (
-            <span
-              className={`rounded-md px-[9px] py-1 font-ui text-[10px] font-bold uppercase tracking-wide ${
-                categoryColor ? categoryColor.tag : 'bg-ink/10 text-ink'
-              }`}
-            >
-              {pieceTypeLabel}
-            </span>
-          )}
-          {isPaused && (
-            <span
-              className={`inline-flex items-center gap-1 rounded-md px-[9px] py-1 font-ui text-[9.5px] font-bold uppercase tracking-wide ${STATUS_V2.pausado.className}`}
-            >
-              <StatusIcon icon={STATUS_V2.pausado.icon} className="h-2 w-2" />
-              {STATUS_V2.pausado.label}
-            </span>
-          )}
-        </div>
+      {isPaused && (
+        <span
+          className={`mb-2 inline-flex items-center gap-1 rounded-md px-[9px] py-1 font-ui text-[9.5px] font-bold uppercase tracking-wide ${STATUS_V2.pausado.className}`}
+        >
+          <StatusIcon icon={STATUS_V2.pausado.icon} className="h-2 w-2" />
+          {STATUS_V2.pausado.label}
+        </span>
+      )}
+
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="font-journal text-2xl font-semibold leading-[1.1] text-ink">
+          {project.name}
+        </h3>
         <span className="shrink-0 font-ui text-2xl font-bold leading-none text-ink">
           {hasTarget ? (
             <>
@@ -91,24 +76,28 @@ function ProjectCard({ project, pieceTypes }) {
         </span>
       </div>
 
-      <h3 className="mt-[11px] font-journal text-2xl font-semibold leading-[1.1] text-ink">
-        {project.name}
-      </h3>
-
       <div className="mt-3.5 h-[9px] w-full overflow-hidden rounded-[5px] bg-ink/10">
         <div
-          className={`h-full rounded-[5px] ${fillClassName}`}
+          className="h-full rounded-[5px] bg-ink"
           style={{ width: `${pct}%` }}
         />
       </div>
 
       <div className="mt-3 flex items-center justify-between font-ui text-xs tracking-wide text-[#7A736A]">
-        <span>
+        <span className="flex items-center gap-2">
+          {pieceTypeLabel && (
+            <>
+              <span className="font-bold uppercase tracking-[0.16em] text-[10px] text-ink/55">
+                {pieceTypeLabel}
+              </span>
+              <span className="h-3 w-px shrink-0 bg-ink/15" />
+            </>
+          )}
           {hasTarget
             ? `${capitalize(project.unitLabel)} ${current}/${project.targetCount}`
             : `${capitalize(project.unitLabel)} ${current}`}
         </span>
-        <span>{isPaused ? `pausado ${timeLabel}` : timeLabel}</span>
+        <span className="shrink-0">{isPaused ? `pausado ${timeLabel}` : timeLabel}</span>
       </div>
     </Link>
   )
