@@ -8,11 +8,7 @@ import {
   RECIPIENT_META,
   RECIPIENTS,
 } from '../data/projects'
-import {
-  CATEGORY_COLOR_META,
-  getCategoryColor,
-  isFixedCategoryColor,
-} from '../data/pieceTypes'
+import { getCategoryColor, isFixedCategoryColor } from '../data/pieceTypes'
 import { uploadCoverImage } from '../lib/api/storage'
 import BottomSheet from './BottomSheet'
 import CategoryColorPicker from './CategoryColorPicker'
@@ -146,7 +142,6 @@ function ProjectFormModal({
   const [categorySheetOpen, setCategorySheetOpen] = useState(false)
   const [editingCategoryId, setEditingCategoryId] = useState(null)
   const [newCategoryName, setNewCategoryName] = useState('')
-  const [newCategoryColor, setNewCategoryColor] = useState(null)
 
   const [removeConfirm, setRemoveConfirm] = useState(null)
   const [reassignTarget, setReassignTarget] = useState('')
@@ -165,7 +160,6 @@ function ProjectFormModal({
       setCategorySheetOpen(false)
       setEditingCategoryId(null)
       setNewCategoryName('')
-      setNewCategoryColor(null)
       initialRef.current = { form: initialForm, pieceType: initialPieceType }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,12 +205,9 @@ function ProjectFormModal({
     event.preventDefault()
     const label = newCategoryName.trim()
     if (!label) return
-    const color = newCategoryColor
     setNewCategoryName('')
-    setNewCategoryColor(null)
     const id = await onAddPieceType(label)
     if (!id) return
-    if (color) await onUpdatePieceTypeColor(id, color).catch(console.error)
     setPieceType(id)
     setCategorySheetOpen(false)
   }
@@ -514,25 +505,16 @@ function ProjectFormModal({
           <p className="mb-2 font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">
             Nueva categoría
           </p>
-          <div className="mb-3 flex h-[54px] items-center gap-3 rounded-[14px] border-[1.5px] border-ink/20 bg-surface px-4">
-            <span
-              className={`h-3 w-3 shrink-0 rounded-full ${
-                newCategoryColor ? CATEGORY_COLOR_META[newCategoryColor].bg : 'border-2 border-ink/30'
-              }`}
-            />
-            <input
-              type="text"
-              value={newCategoryName}
-              onChange={(event) => setNewCategoryName(event.target.value)}
-              placeholder="Ej. Amigurumi"
-              className="min-w-0 flex-1 bg-transparent font-ui text-[15px] text-ink placeholder:text-ink/40 focus:outline-none"
-            />
-          </div>
-
-          <div className="mb-4 flex items-center gap-3">
-            <span className="font-ui text-[13px] text-[#6F675D]">Color</span>
-            <CategoryColorPicker value={newCategoryColor} onChange={setNewCategoryColor} />
-          </div>
+          <input
+            type="text"
+            value={newCategoryName}
+            onChange={(event) => setNewCategoryName(event.target.value)}
+            placeholder="Ej. Amigurumi"
+            className={`${inputClass} mb-2`}
+          />
+          <p className="mb-4 font-ui text-[11.5px] text-[#7A736A]">
+            Se crea sin color. Puedes dárselo más tarde en Ajustes → Categorías.
+          </p>
 
           <button
             type="submit"
