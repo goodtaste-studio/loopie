@@ -435,7 +435,9 @@ function MaterialsPage({ projects }) {
                 return (
                   <li
                     key={material.id}
-                    className="flex items-start gap-3 rounded-[18px] bg-surface p-[17px] shadow-[0_3px_14px_rgba(58,52,46,0.07),0_1px_2px_rgba(58,52,46,0.04)]"
+                    className={`flex items-start gap-3 rounded-[18px] bg-surface p-[17px] shadow-[0_3px_14px_rgba(58,52,46,0.07),0_1px_2px_rgba(58,52,46,0.04)] transition-opacity ${
+                      material.acquired ? 'opacity-55' : ''
+                    }`}
                   >
                     <button
                       type="button"

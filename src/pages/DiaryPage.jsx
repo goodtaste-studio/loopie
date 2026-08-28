@@ -255,7 +255,7 @@ function NoteEditor({ entry, onSave, onClose }) {
               onChange={(event) => setText(event.target.value)}
               placeholder="¿Qué avanzaste hoy?"
               autoFocus
-              className="min-h-[160px] shrink-0 resize-none rounded-2xl border-[1.5px] border-ink/20 bg-surface px-4 py-3.5 font-journal text-[17px] leading-[1.45] text-ink placeholder:text-ink/40 focus:border-ink focus:outline-none focus:shadow-[0_0_0_3px_rgba(58,52,46,0.12)]"
+              className="min-h-[160px] shrink-0 resize-none rounded-[14px] border-[1.5px] border-ink/20 bg-surface px-4 py-3.5 font-journal text-[17px] leading-[1.45] text-ink placeholder:text-ink/40 focus:border-ink focus:outline-none focus:shadow-[0_0_0_3px_rgba(58,52,46,0.12)]"
             />
 
             <div className="mt-5 shrink-0">
