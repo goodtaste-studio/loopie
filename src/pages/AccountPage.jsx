@@ -238,17 +238,25 @@ function AccountPage({ auth, projectsCount }) {
 
         <div className="flex flex-1 flex-col px-6 pb-6 pt-1.5 sm:px-8">
           {auth.isAnonymous ? (
-            <Link
-              to="/registro"
-              className="flex items-center justify-between gap-3 rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface px-[18px] py-[17px] transition hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <span className="font-ui text-sm text-ink">
-                Modo invitado — crea una cuenta para no perder tus proyectos.
-              </span>
-              <span className="shrink-0 font-ui text-sm font-bold text-ink underline">
-                Crear cuenta
-              </span>
-            </Link>
+            <>
+              <Link
+                to="/registro"
+                className="flex items-center justify-between gap-3 rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface px-[18px] py-[17px] transition hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <span className="font-ui text-sm text-ink">
+                  Modo invitado — crea una cuenta para no perder tus proyectos.
+                </span>
+                <span className="shrink-0 font-ui text-sm font-bold text-ink underline">
+                  Crear cuenta
+                </span>
+              </Link>
+              <p className="mt-4 text-center font-ui text-[13.5px] text-[#5A544C]">
+                ¿Ya tienes cuenta?{' '}
+                <Link to="/login" className="font-bold text-ink">
+                  Inicia sesión
+                </Link>
+              </p>
+            </>
           ) : (
             <>
               <div className="mb-7 flex items-center gap-[14px] rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface px-[18px] py-4">
