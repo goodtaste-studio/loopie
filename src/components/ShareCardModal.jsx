@@ -295,7 +295,7 @@ function TemplateA({ project, stats, accent, categoryLabel, format }) {
   }
 
   return (
-    <div className="@container flex h-full w-full flex-col bg-ink p-[8%] text-bone">
+    <div className="@container flex h-full w-full flex-col bg-ink pb-[25.5%] pl-[8%] pr-[8%] pt-[24%] text-bone">
       <div className="flex items-start justify-between">
         <div className={`text-[2.9cqw] font-bold uppercase tracking-[0.2em] ${accent.text}`}>
           {stats.craftTypeLabel}
@@ -306,11 +306,11 @@ function TemplateA({ project, stats, accent, categoryLabel, format }) {
         </div>
       </div>
 
-      <p className="mt-[5cqw] line-clamp-2 font-journal text-[9.4cqw] font-semibold leading-[1.03] tracking-[-0.015em]">
+      <p className="mt-[3cqw] line-clamp-2 font-journal text-[9.4cqw] font-semibold leading-[1.03] tracking-[-0.015em]">
         {project.name}
       </p>
 
-      <div className="mt-[6cqw]">
+      <div className="mt-[4.5cqw]">
         <div className="mb-[2.4cqw] flex items-baseline justify-between">
           <span className="text-[7cqw] font-bold leading-none tracking-[-0.02em]">
             {stats.hasTarget ? stats.pct : stats.currentCount}
@@ -328,10 +328,10 @@ function TemplateA({ project, stats, accent, categoryLabel, format }) {
 
       <div className="flex-1" />
 
-      <div className="mb-[5cqw] rounded-[4cqw] bg-bone/[.055] pb-[5cqw] pl-[5.5cqw] pr-[5.5cqw] pt-[5cqw]">
+      <div className="mb-[4cqw] rounded-[4cqw] bg-bone/[.055] px-[5cqw] py-[4cqw]">
         <div className="text-[2.6cqw] font-bold uppercase tracking-[0.18em] text-bone/55">Días trabajados</div>
         <div className="mt-[1.5cqw] flex items-end gap-[3cqw]">
-          <span className={`text-[26cqw] font-bold leading-[0.8] tracking-[-0.045em] ${accent.text}`}>
+          <span className={`text-[19cqw] font-bold leading-[0.8] tracking-[-0.045em] ${accent.text}`}>
             {stats.daysWorked}
           </span>
           <span className="pb-[1.6cqw] font-journal text-[4.4cqw] leading-[1.25] text-bone/80">
@@ -348,10 +348,10 @@ function TemplateA({ project, stats, accent, categoryLabel, format }) {
         valueClass="text-[6.4cqw]"
         labelClass="text-[2.4cqw]"
         gapClass="pl-[4cqw]"
-        className="border-t border-bone/18 pt-[4.5cqw]"
+        className="border-t border-bone/18 pt-[4cqw]"
       />
 
-      <div className="mt-[5.5cqw] flex items-center justify-between">
+      <div className="mt-[4.5cqw] flex items-center justify-between">
         <div className="flex items-center gap-[3cqw]">
           <span className="font-ui text-[5cqw] font-bold lowercase leading-none tracking-[-0.045em] text-bone/85">
             loopie
@@ -427,16 +427,16 @@ function TemplateB({ project, stats, accent, craftAndCategory, format }) {
   return (
     <div className="@container relative flex h-full w-full flex-col justify-end overflow-hidden">
       <span
-        className={`absolute left-[6cqw] top-[6cqw] z-10 rounded-[1.6cqw] px-[3.2cqw] py-[1.8cqw] text-[2.6cqw] font-bold uppercase tracking-[0.16em] ${accent.badgeLight}`}
+        className={`absolute left-[7cqw] top-[24cqw] z-10 rounded-[1.8cqw] px-[3.2cqw] py-[1.6cqw] text-[2.6cqw] font-bold uppercase tracking-[0.16em] ${accent.badgeLight}`}
       >
         {stats.statusLabel}
       </span>
 
-      <div className="relative px-[7%] pb-[7.5%] [text-shadow:0_2px_10px_rgba(0,0,0,0.55)]">
+      <div className="relative px-[7%] pb-[25.5%] [text-shadow:0_2px_10px_rgba(0,0,0,0.55)]">
         <p className="line-clamp-2 font-journal text-[10cqw] font-semibold leading-[1] tracking-[-0.02em] text-surface">
           {project.name}
         </p>
-        <div className="mt-[6cqw] flex items-end gap-[4cqw]">
+        <div className="mt-[4.5cqw] flex items-end gap-[4cqw]">
           <div>
             <div className={`text-[13cqw] font-bold leading-[0.85] tracking-[-0.04em] ${accent.text}`}>
               {stats.hasTarget ? stats.pct : stats.currentCount}
@@ -455,18 +455,13 @@ function TemplateB({ project, stats, accent, craftAndCategory, format }) {
             className="flex-1 pb-[0.6cqw]"
           />
         </div>
-        <div className="mt-[5.5cqw] flex items-center justify-between border-t border-surface/20 pt-[4.5cqw]">
+        <div className="mt-[4.5cqw] flex items-center justify-between border-t border-surface/20 pt-[4cqw]">
           <span className="font-ui text-[5cqw] font-bold lowercase leading-none tracking-[-0.045em] text-surface/85">
             loopie
           </span>
           <span className="text-[2.4cqw] uppercase tracking-[0.12em] text-surface/45">{craftAndCategory}</span>
         </div>
       </div>
-      {stats.hasTarget && (
-        <div className="absolute inset-x-0 bottom-0 h-[0.8cqw] bg-surface/18">
-          <div className={`h-full ${accent.bg}`} style={{ width: `${stats.pct}%` }} />
-        </div>
-      )}
     </div>
   )
 }
@@ -556,7 +551,7 @@ function TemplateC({ project, stats, accent, craftAndCategory, format }) {
           {stats.statusLabel}
         </span>
       </div>
-      <div className="flex flex-1 flex-col px-[8%] pb-[7.5%] pt-[8%]">
+      <div className="flex flex-1 flex-col px-[8%] pb-[27%] pt-[8%]">
         <p className="line-clamp-2 font-journal text-[9.4cqw] font-semibold leading-[1.03] tracking-[-0.015em]">
           {project.name}
         </p>
@@ -564,7 +559,7 @@ function TemplateC({ project, stats, accent, craftAndCategory, format }) {
         <div className="flex-1" />
 
         <div className="flex items-baseline gap-[2cqw]">
-          <span className={`text-[24cqw] font-bold leading-[0.8] tracking-[-0.045em] ${accent.text}`}>
+          <span className={`text-[19cqw] font-bold leading-[0.8] tracking-[-0.045em] ${accent.text}`}>
             {stats.hasTarget ? stats.pct : stats.currentCount}
           </span>
           {stats.hasTarget && (
@@ -574,7 +569,7 @@ function TemplateC({ project, stats, accent, craftAndCategory, format }) {
         <div className="mt-[2.5cqw] text-[2.6cqw] font-bold uppercase tracking-[0.18em] text-ink-2">
           {progressLabel}
         </div>
-        <div className="mt-[4cqw] h-[0.9cqw] overflow-hidden rounded-[1cqw] bg-ink/12">
+        <div className="mt-[3.5cqw] h-[0.9cqw] overflow-hidden rounded-[1cqw] bg-ink/12">
           {stats.hasTarget && (
             <div className={`h-full rounded-[1cqw] ${accent.bg}`} style={{ width: `${stats.pct}%` }} />
           )}
@@ -586,10 +581,10 @@ function TemplateC({ project, stats, accent, craftAndCategory, format }) {
           valueClass="text-[6.6cqw]"
           labelClass="text-[2.4cqw]"
           gapClass="pl-[4.5cqw]"
-          className="mt-[6cqw] border-t border-ink/16 pt-[4.5cqw]"
+          className="mt-[4.5cqw] border-t border-ink/16 pt-[4cqw]"
         />
 
-        <div className="mt-[5.5cqw] flex items-center justify-between">
+        <div className="mt-[4.5cqw] flex items-center justify-between">
           <span className="font-ui text-[5cqw] font-bold lowercase leading-none tracking-[-0.045em] text-ink/80">
             loopie
           </span>
@@ -667,7 +662,7 @@ function TemplateD({ project, stats, accent, categoryLabel, format }) {
   }
 
   return (
-    <div className="@container relative flex h-full w-full flex-col overflow-hidden bg-surface p-[8%] text-ink">
+    <div className="@container relative flex h-full w-full flex-col overflow-hidden bg-surface pb-[27%] pl-[8%] pr-[8%] pt-[24%] text-ink">
       <div className={`absolute inset-x-0 top-0 h-[1.6cqw] ${accent.bg}`} />
       <div className="mt-[1.5cqw] flex items-start justify-between">
         <span
@@ -682,7 +677,7 @@ function TemplateD({ project, stats, accent, categoryLabel, format }) {
         </div>
       </div>
 
-      <p className="mt-[5.5cqw] line-clamp-2 font-journal text-[9.4cqw] font-semibold leading-[1.03] tracking-[-0.015em]">
+      <p className="mt-[3.5cqw] line-clamp-2 font-journal text-[9.4cqw] font-semibold leading-[1.03] tracking-[-0.015em]">
         {project.name}
       </p>
 
@@ -690,7 +685,7 @@ function TemplateD({ project, stats, accent, categoryLabel, format }) {
 
       <div>
         <div className="text-[2.6cqw] font-bold uppercase tracking-[0.18em] text-ink-2">Días trabajados</div>
-        <div className={`mt-[1cqw] text-[36cqw] font-bold leading-[0.78] tracking-[-0.05em] ${accent.text}`}>
+        <div className={`mt-[1cqw] text-[25cqw] font-bold leading-[0.78] tracking-[-0.05em] ${accent.text}`}>
           {stats.daysWorked}
         </div>
         <p className="mt-[2.5cqw] font-journal text-[4.6cqw] leading-[1.3] text-ink-secondary">
@@ -706,10 +701,10 @@ function TemplateD({ project, stats, accent, categoryLabel, format }) {
         valueClass="text-[6.6cqw]"
         labelClass="text-[2.4cqw]"
         gapClass="pl-[4cqw]"
-        className="mt-[6cqw] border-t border-ink/16 pt-[4.5cqw]"
+        className="mt-[4.5cqw] border-t border-ink/16 pt-[4cqw]"
       />
 
-      <div className="mt-[5.5cqw] flex items-center justify-between">
+      <div className="mt-[4cqw] flex items-center justify-between">
         <span className="font-ui text-[5cqw] font-bold lowercase leading-none tracking-[-0.045em] text-ink/80">
           loopie
         </span>
