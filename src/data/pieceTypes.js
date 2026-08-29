@@ -14,11 +14,15 @@ export const DEFAULT_PIECE_TYPE_NAMES = [
 ]
 
 // Las 4 categorías de fábrica reales — el nombre que ve y elige la usuaria
-// coincide con la clave de color, ya no hace falta traducir entre "nombre
-// visible" y "nombre interno". Color fijo, NO editable. Cualquier categoría
-// con un nombre fuera de este mapa (Manta, Amigurumi, o una creada por la
-// usuaria) puede llevar su propio `color` elegido con el selector — ver
-// CategoryColorPicker.jsx.
+// coincide con la clave de color. Ya no es un color fijo/no editable (ver
+// decisión "Categorías de fábrica pasan a color editable"): esto es solo
+// el valor con el que se siembra `color` la primera vez que una categoría
+// de fábrica se crea para una usuaria (ver seedDefaults en
+// usePieceTypes.js) y la migración de backfill que le dio este mismo
+// valor a las filas ya existentes. A partir de ahí, `color` en la fila de
+// Supabase manda igual que en cualquier categoría custom — ver
+// getCategoryColor. El mapa también sirve para saber qué categorías son
+// permanentes (no se pueden borrar/renombrar) — ver isPermanentCategory.
 export const CATEGORY_COLOR_BY_NAME = {
   Jersey: 'tomato',
   'Top/cardigan': 'pine',
@@ -81,23 +85,19 @@ export const CATEGORY_COLOR_META = {
   },
 }
 
-// `pieceType`: { label, color? }. El mapeo de fábrica por nombre SIEMPRE
-// gana sobre `color` — no solo se oculta el selector para esas 3 categorías
-// en la UI, la resolución del color tampoco las deja anularlo. Así, aunque
-// `color` tuviera un valor guardado en esa fila (por un bug, una edición
-// directa en la base de datos, etc.), una categoría de fábrica nunca deja
-// de mostrar su color fijo. Para el resto, `color` es el elegido a mano por
-// la usuaria vía el selector; si no hay ninguno, null → tratamiento neutro.
+// `pieceType`: { label, color? }. `color` es la única fuente de verdad,
+// para las 4 de fábrica igual que para cualquier custom — ver decisión
+// "Categorías de fábrica pasan a color editable". null → tratamiento
+// neutro (sin color).
 export function getCategoryColor(pieceType) {
   if (!pieceType) return null
-  const fixedColorKey = CATEGORY_COLOR_BY_NAME[pieceType.label]
-  const colorKey = fixedColorKey || pieceType.color
+  const colorKey = pieceType.color
   return colorKey ? CATEGORY_COLOR_META[colorKey] : null
 }
 
-// Una categoría de fábrica no se puede recolorear: su chip no debe ofrecer
-// el selector.
-export function isFixedCategoryColor(pieceTypeLabel) {
+// Categoría permanente = no se puede borrar ni renombrar (las 4 de
+// fábrica). Ya NO implica color fijo — eso se decidió aparte, ver arriba.
+export function isPermanentCategory(pieceTypeLabel) {
   return Boolean(CATEGORY_COLOR_BY_NAME[pieceTypeLabel])
 }
 
@@ -107,7 +107,5 @@ export function isFixedCategoryColor(pieceTypeLabel) {
 // (p. ej. `bg-tomato/16`) que CATEGORY_COLOR_META no expone directamente
 // (handoff `design_handoff_p3_tarjetas_compartir`).
 export function getCategoryColorKey(pieceType) {
-  if (!pieceType) return null
-  const fixedColorKey = CATEGORY_COLOR_BY_NAME[pieceType.label]
-  return fixedColorKey || pieceType.color || null
+  return pieceType?.color || null
 }

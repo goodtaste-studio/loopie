@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  CATEGORY_COLOR_BY_NAME,
   CATEGORY_COLOR_KEYS,
   CATEGORY_COLOR_META,
-  isFixedCategoryColor,
+  getCategoryColor,
+  isPermanentCategory,
 } from '../data/pieceTypes'
 import BottomSheet from '../components/BottomSheet'
 import BottomNav from '../components/BottomNav'
@@ -48,22 +48,13 @@ function NoColorDot({ size = 12 }) {
   )
 }
 
-function FixedCategoryRow({ label, colorKey }) {
-  const meta = CATEGORY_COLOR_META[colorKey]
-  return (
-    <div className="flex items-center gap-3 px-[18px] py-4">
-      <span className={`h-3 w-3 shrink-0 rounded-full ${meta.bg}`} />
-      <span className="flex-1 font-journal text-[17px] text-ink">{label}</span>
-      <span className="font-ui text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#B0A99C]">
-        Fijo
-      </span>
-    </div>
-  )
-}
-
-function CustomCategoryRow({ pieceType, onOpen }) {
-  const colorKey = pieceType.color ?? null
-  const meta = colorKey ? CATEGORY_COLOR_META[colorKey] : null
+// Fila única para de-fábrica y custom: ambas se tocan igual para abrir el
+// mismo bottom sheet de color. "Permanente" es la única diferencia visual
+// que queda — ya no bloquea el color, solo avisa de que el borrado/
+// renombrado sigue sin estar disponible para esa categoría (ver
+// isPermanentCategory).
+function CategoryRow({ pieceType, permanent, onOpen }) {
+  const meta = getCategoryColor(pieceType)
   return (
     <button
       type="button"
@@ -71,9 +62,16 @@ function CustomCategoryRow({ pieceType, onOpen }) {
       className="flex w-full items-center gap-3 px-[18px] py-4 text-left transition hover:bg-ink/[0.03]"
     >
       {meta ? <span className={`h-3 w-3 shrink-0 rounded-full ${meta.bg}`} /> : <NoColorDot />}
-      <span className="flex-1 truncate font-journal text-[17px] text-ink">{pieceType.label}</span>
-      <span className="font-ui text-[13px] text-[#8A837A]">
-        {meta ? COLOR_LABELS[colorKey] : 'Sin color'}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-journal text-[17px] text-ink">{pieceType.label}</span>
+        {permanent && (
+          <span className="font-ui text-[10px] font-bold uppercase tracking-[0.1em] text-[#B0A99C]">
+            Permanente
+          </span>
+        )}
+      </span>
+      <span className="shrink-0 font-ui text-[13px] text-[#8A837A]">
+        {meta ? COLOR_LABELS[pieceType.color] : 'Sin color'}
       </span>
       <ChevronRight />
     </button>
@@ -143,8 +141,8 @@ function CategoriesSettingsPage({ pieceTypes, onUpdatePieceTypeColor }) {
   const navigate = useNavigate()
   const [editingPieceType, setEditingPieceType] = useState(null)
 
-  const fixedTypes = pieceTypes.filter((pt) => isFixedCategoryColor(pt.label))
-  const customTypes = pieceTypes.filter((pt) => !isFixedCategoryColor(pt.label))
+  const fixedTypes = pieceTypes.filter((pt) => isPermanentCategory(pt.label))
+  const customTypes = pieceTypes.filter((pt) => !isPermanentCategory(pt.label))
 
   const handleSaveColor = (id, color) => {
     onUpdatePieceTypeColor(id, color)
@@ -174,12 +172,15 @@ function CategoriesSettingsPage({ pieceTypes, onUpdatePieceTypeColor }) {
             categoría va en texto.
           </p>
 
-          <div className="mb-3 pl-0.5 font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">
-            De fábrica
+          <div className="mb-3 flex items-baseline justify-between gap-2 pl-0.5">
+            <span className="font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">
+              De fábrica
+            </span>
+            <span className="font-ui text-[11px] text-[#B0A99C]">toca para dar color</span>
           </div>
           <div className="mb-7 divide-y divide-ink/[0.07] overflow-hidden rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface">
             {fixedTypes.map((pt) => (
-              <FixedCategoryRow key={pt.id} label={pt.label} colorKey={CATEGORY_COLOR_BY_NAME[pt.label]} />
+              <CategoryRow key={pt.id} pieceType={pt} permanent onOpen={setEditingPieceType} />
             ))}
           </div>
 
@@ -191,14 +192,14 @@ function CategoriesSettingsPage({ pieceTypes, onUpdatePieceTypeColor }) {
           </div>
           <div className="divide-y divide-ink/[0.07] overflow-hidden rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface">
             {customTypes.map((pt) => (
-              <CustomCategoryRow key={pt.id} pieceType={pt} onOpen={setEditingPieceType} />
+              <CategoryRow key={pt.id} pieceType={pt} onOpen={setEditingPieceType} />
             ))}
           </div>
 
           <p className="mt-4 font-ui text-[12px] leading-[1.5] text-[#B0A99C]">
-            Todas las categorías tuyas empiezan sin color, también las que hoy ya tenían uno: se
-            resetean a gris. Desde ahí, el color es opt-in. Puede coincidir con el de una de
-            fábrica.
+            El color es opt-in para cualquier categoría, también las 4 de fábrica: arrancan con
+            su color de siempre, pero puedes cambiarlo o quitarlo cuando quieras. Dos categorías
+            pueden compartir color.
           </p>
         </div>
       </div>

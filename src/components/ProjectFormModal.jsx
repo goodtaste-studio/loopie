@@ -8,7 +8,7 @@ import {
   RECIPIENT_META,
   RECIPIENTS,
 } from '../data/projects'
-import { getCategoryColor, isFixedCategoryColor } from '../data/pieceTypes'
+import { getCategoryColor, isPermanentCategory } from '../data/pieceTypes'
 import { uploadCoverImage } from '../lib/api/storage'
 import BottomSheet from './BottomSheet'
 import CategoryColorPicker from './CategoryColorPicker'
@@ -452,7 +452,7 @@ function ProjectFormModal({
           {pieceTypes.map((pt) => {
             const active = pieceType === pt.id
             const categoryColor = getCategoryColor(pt)
-            const fixed = isFixedCategoryColor(pt.label)
+            const permanent = isPermanentCategory(pt.label)
             const editing = editingCategoryId === pt.id
             return (
               <div key={pt.id}>
@@ -466,32 +466,32 @@ function ProjectFormModal({
                     <span className="flex-1 truncate font-ui text-[15px] text-ink">{pt.label}</span>
                   </button>
                   {active && <CheckIcon className="h-[18px] w-[18px] shrink-0 text-ink" />}
-                  {!fixed && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingCategoryId(editing ? null : pt.id)}
-                      aria-label={`Editar categoría ${pt.label}`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-ink/[0.07]"
-                    >
-                      <PencilIcon className="h-5 w-5" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditingCategoryId(editing ? null : pt.id)}
+                    aria-label={`Editar color de ${pt.label}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-ink/[0.07]"
+                  >
+                    <PencilIcon className="h-5 w-5" />
+                  </button>
                 </div>
 
-                {editing && !fixed && (
+                {editing && (
                   <div className="mt-2 flex flex-col gap-2.5 rounded-[14px] border-[1.5px] border-ink/10 p-3">
                     <CategoryColorPicker
                       value={pt.color ?? null}
                       onChange={(color) => onUpdatePieceTypeColor(pt.id, color)}
                     />
-                    <button
-                      type="button"
-                      onClick={() => requestRemovePieceType(pt.id)}
-                      className="flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-danger/30 py-2 font-ui text-[13px] font-bold text-danger transition hover:bg-danger/5"
-                    >
-                      <TrashIcon className="h-4 w-4" />
-                      Eliminar categoría
-                    </button>
+                    {!permanent && (
+                      <button
+                        type="button"
+                        onClick={() => requestRemovePieceType(pt.id)}
+                        className="flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-danger/30 py-2 font-ui text-[13px] font-bold text-danger transition hover:bg-danger/5"
+                      >
+                        <TrashIcon className="h-4 w-4" />
+                        Eliminar categoría
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

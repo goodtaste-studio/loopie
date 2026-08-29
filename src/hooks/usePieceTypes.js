@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
-import { DEFAULT_PIECE_TYPE_NAMES } from '../data/pieceTypes'
+import { CATEGORY_COLOR_BY_NAME, DEFAULT_PIECE_TYPE_NAMES } from '../data/pieceTypes'
 
 function fromRow(row) {
   return { id: row.id, label: row.name, color: row.color ?? null }
@@ -19,6 +19,7 @@ async function seedDefaults(userId) {
   const rows = DEFAULT_PIECE_TYPE_NAMES.map((name) => ({
     user_id: userId,
     name,
+    color: CATEGORY_COLOR_BY_NAME[name] ?? null,
   }))
   const { error } = await supabase
     .from('custom_categories')
@@ -116,9 +117,10 @@ export function usePieceTypes(userId) {
     if (error) console.error(error)
   }
 
-  // `color` es una de SYSTEM_COLOR_KEYS o null (vuelve al tratamiento
-  // neutro). No aplica a las categorías de fábrica con color fijo — eso se
-  // controla en la UI (ver isFixedCategoryColor), no aquí.
+  // `color` es una de CATEGORY_COLOR_KEYS o null (vuelve al tratamiento
+  // neutro). Aplica igual a categorías de fábrica y custom — ver
+  // isPermanentCategory para lo que sigue sin poder tocarse (borrar,
+  // renombrar) en las de fábrica.
   const updatePieceTypeColor = async (id, color) => {
     setPieceTypes((prev) =>
       prev.map((pieceType) =>
