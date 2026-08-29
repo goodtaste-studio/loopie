@@ -14,9 +14,11 @@ import AccountPage from './pages/AccountPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import CategoriesSettingsPage from './pages/CategoriesSettingsPage'
 import SettingsHubPage from './pages/SettingsHubPage'
+import WelcomeChoicePage from './pages/WelcomeChoicePage'
 import { useAuth } from './hooks/useAuth'
 import { usePieceTypes } from './hooks/usePieceTypes'
 import { useProjects } from './hooks/useProjects'
+import { hasMadeOnboardingChoice } from './lib/onboardingChoice'
 
 function CenteredMessage({ children }) {
   return (
@@ -31,26 +33,45 @@ function CenteredMessage({ children }) {
 }
 
 // Loopie es "guest-first": llegar sin sesión NUNCA debe forzar la pantalla
-// de Login — arranca sesión anónima sola y aterriza directo en la lista de
-// proyectos (vacía). Login/Registro solo se alcanzan navegando a ellos a
-// propósito (banner de invitada, pie de página), nunca como puerta
-// obligatoria. Deliberadamente NO se usa a nivel global de <App>: solo
-// envuelve las rutas que de verdad necesitan una sesión para renderizar
-// (lista y detalle de proyecto) — /login, /registro y /exito deben quedar
-// libres de este auto-arranque, o perderían sentido como pantallas a las
+// de Login. En el arranque verdaderamente nuevo de una instalación (sin
+// sesión previa, ni siquiera de invitado) se para una vez en
+// WelcomeChoicePage a que la usuaria elija consciente entre invitada/
+// crear cuenta/iniciar sesión — "continuar sin cuenta" sigue siendo la
+// opción de mayor peso ahí. Una vez elegida cualquiera de las tres (ver
+// onboardingChoice.js), o si ya existía cualquier sesión previa, este
+// paso se salta para siempre en ese dispositivo y se cae al
+// auto-arranque de sesión anónima de toda la vida. Deliberadamente NO se
+// usa a nivel global de <App>: solo envuelve las rutas que de verdad
+// necesitan una sesión para renderizar (lista y detalle de proyecto) —
+// /login, /registro y /exito deben quedar libres de este auto-arranque y
+// de la pantalla de decisión, o perderían sentido como pantallas a las
 // que se navega explícitamente.
 function RequireSession({ auth, children }) {
   const { userId, loading, continueAsGuest } = auth
   const [starting, setStarting] = useState(false)
+  const [showChoice, setShowChoice] = useState(() => !hasMadeOnboardingChoice())
 
   useEffect(() => {
-    if (!loading && !userId && !starting) {
+    if (!loading && !userId && !starting && !showChoice) {
       setStarting(true)
       continueAsGuest().finally(() => setStarting(false))
     }
-  }, [loading, userId, starting, continueAsGuest])
+  }, [loading, userId, starting, showChoice, continueAsGuest])
 
-  if (loading || !userId) {
+  if (loading) {
+    return <CenteredMessage>Cargando...</CenteredMessage>
+  }
+
+  if (!userId && showChoice) {
+    return (
+      <WelcomeChoicePage
+        onContinueGuest={continueAsGuest}
+        onChoiceMade={() => setShowChoice(false)}
+      />
+    )
+  }
+
+  if (!userId) {
     return <CenteredMessage>Cargando...</CenteredMessage>
   }
   return children
