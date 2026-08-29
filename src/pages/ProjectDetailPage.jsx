@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CRAFT_TYPE_META, DIFFICULTY_META, RECIPIENT_META } from '../data/projects'
@@ -6,6 +6,7 @@ import { STATUS_V2, StatusIcon } from '../components/StatusBadge'
 import { fetchCounterSections } from '../lib/api/counterSections'
 import { fetchDiaryEntries } from '../lib/api/diaryEntries'
 import { fetchMaterials } from '../lib/api/materials'
+import { fetchCounterActivityDaysCount } from '../lib/api/counterActivity'
 import { formatRelativeTime } from '../lib/formatRelativeTime'
 import BottomNav from '../components/BottomNav'
 import ProjectFormModal from '../components/ProjectFormModal'
@@ -135,6 +136,7 @@ function ProjectDetailPage({
   const [sections, setSections] = useState([])
   const [diaryEntries, setDiaryEntries] = useState([])
   const [materialsList, setMaterialsList] = useState([])
+  const [daysWorked, setDaysWorked] = useState(0)
   const loadedRef = useRef(null)
 
   useEffect(() => {
@@ -147,33 +149,22 @@ function ProjectDetailPage({
   useEffect(() => {
     if (!id || loadedRef.current === id) return
     loadedRef.current = id
-    Promise.all([fetchCounterSections(id), fetchDiaryEntries(id), fetchMaterials(id)])
-      .then(([sectionsData, diary, materials]) => {
+    Promise.all([
+      fetchCounterSections(id),
+      fetchDiaryEntries(id),
+      fetchMaterials(id),
+      fetchCounterActivityDaysCount(id),
+    ])
+      .then(([sectionsData, diary, materials, activityDaysCount]) => {
         setSections(sectionsData)
         setDiaryEntries(diary)
         setMaterialsList(materials)
+        setDaysWorked(activityDaysCount)
       })
       .catch((error) => console.error(error))
   }, [id])
 
   const currentCount = project?.currentCount ?? 0
-
-  // Mismo cómputo que usaba el P2 anterior: fechas únicas con actividad
-  // real (checkpoint de sección guardada, entrada de diario o material
-  // añadido).
-  const daysWorked = useMemo(() => {
-    const dates = new Set()
-    sections.forEach((s) => {
-      if (s.createdAt) dates.add(s.createdAt.slice(0, 10))
-    })
-    diaryEntries.forEach((e) => {
-      if (e.date) dates.add(e.date)
-    })
-    materialsList.forEach((m) => {
-      if (m.createdAt) dates.add(m.createdAt.slice(0, 10))
-    })
-    return dates.size
-  }, [sections, diaryEntries, materialsList])
 
   if (!project) {
     return (

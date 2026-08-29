@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCategoryColor } from '../data/pieceTypes'
 import { fetchCounterSections, createCounterSection, renameCounterSection } from '../lib/api/counterSections'
+import { recordCounterActivity } from '../lib/api/counterActivity'
 import BottomNav from '../components/BottomNav'
 import ProjectFormModal from '../components/ProjectFormModal'
 
@@ -194,6 +195,9 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
   // latencia de red por toque, no hace falta optimizar aquí.
   const persist = (updates) => {
     onUpdateProject(project.id, updates).catch(console.error)
+    if (updates.currentCount !== undefined) {
+      recordCounterActivity(project.id).catch(console.error)
+    }
   }
 
   const inc = () => {

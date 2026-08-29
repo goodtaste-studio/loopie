@@ -614,3 +614,38 @@ alter table public.counter_sections drop column if exists name;
 alter table public.counter_sections drop column if exists row_count;
 alter table public.counter_sections add column if not exists from_count integer not null default 0;
 alter table public.counter_sections add column if not exists to_count integer not null default 0;
+
+-- ============================================================
+-- COUNTER ACTIVITY DAYS: registro mínimo append-only de "hubo actividad
+-- de contador este día" — una fila por proyecto y día, no un log por
+-- toque. Sustituye a counter_sections/diary_entries/materials como fuente
+-- de "días trabajados": esas tablas dependían de hábitos de guardado que
+-- no son diarios (ver nota en ProjectDetailPage.jsx). Cada +1/-1/deshacer/
+-- reiniciar hace un upsert idempotente (ON CONFLICT DO NOTHING vía
+-- ignoreDuplicates) — solo el primer toque del día escribe de verdad.
+-- Sin backfill: los proyectos existentes empiezan a contar desde que se
+-- despliegue esto, no hay usuarias reales cuyo historial preservar.
+-- ============================================================
+create table if not exists public.counter_activity_days (
+  project_id uuid not null references public.projects(id) on delete cascade,
+  activity_date date not null,
+  primary key (project_id, activity_date)
+);
+
+alter table public.counter_activity_days enable row level security;
+
+drop policy if exists "select activity days of own projects" on public.counter_activity_days;
+create policy "select activity days of own projects" on public.counter_activity_days
+  for select using (
+    exists (select 1 from public.projects
+            where projects.id = counter_activity_days.project_id
+            and projects.user_id = auth.uid())
+  );
+
+drop policy if exists "insert activity days for own projects" on public.counter_activity_days;
+create policy "insert activity days for own projects" on public.counter_activity_days
+  for insert with check (
+    exists (select 1 from public.projects
+            where projects.id = counter_activity_days.project_id
+            and projects.user_id = auth.uid())
+  );
