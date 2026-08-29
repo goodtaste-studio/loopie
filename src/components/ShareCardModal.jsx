@@ -8,7 +8,7 @@ import Toast from './Toast'
 
 const TEMPLATES = [
   { id: 'A', label: 'A · Journey' },
-  { id: 'B', label: 'B · Foto' },
+  { id: 'B', label: 'B · Overlay' },
   { id: 'C', label: 'C · Minimal' },
   { id: 'D', label: 'D · Terminado' },
 ]
@@ -378,19 +378,14 @@ function TemplateB({ project, stats, accent, craftAndCategory, format }) {
 
   if (isSquare) {
     return (
-      <div className="@container relative flex h-full w-full flex-col justify-end overflow-hidden bg-ink">
-        {project.cover ? (
-          <img src={project.cover} alt={project.name} className="absolute inset-0 h-full w-full object-cover" />
-        ) : (
-          <CoverPlaceholder />
-        )}
+      <div className="@container relative flex h-full w-full flex-col justify-end overflow-hidden">
         <span
           className={`absolute left-[5.5cqw] top-[5cqw] z-10 rounded-[1.4cqw] px-[2.8cqw] py-[1.4cqw] text-[2.5cqw] font-bold uppercase tracking-[0.16em] ${accent.badgeLight}`}
         >
           {stats.statusLabel}
         </span>
 
-        <div className="relative px-[6%] pb-[6%]">
+        <div className="relative px-[6%] pb-[6%] [text-shadow:0_2px_10px_rgba(0,0,0,0.55)]">
           <p className="line-clamp-2 font-journal text-[8.2cqw] font-semibold leading-[1] tracking-[-0.02em] text-surface">
             {project.name}
           </p>
@@ -430,19 +425,14 @@ function TemplateB({ project, stats, accent, craftAndCategory, format }) {
   }
 
   return (
-    <div className="@container relative flex h-full w-full flex-col justify-end overflow-hidden bg-ink">
-      {project.cover ? (
-        <img src={project.cover} alt={project.name} className="absolute inset-0 h-full w-full object-cover" />
-      ) : (
-        <CoverPlaceholder />
-      )}
+    <div className="@container relative flex h-full w-full flex-col justify-end overflow-hidden">
       <span
         className={`absolute left-[6cqw] top-[6cqw] z-10 rounded-[1.6cqw] px-[3.2cqw] py-[1.8cqw] text-[2.6cqw] font-bold uppercase tracking-[0.16em] ${accent.badgeLight}`}
       >
         {stats.statusLabel}
       </span>
 
-      <div className="relative px-[7%] pb-[7.5%]">
+      <div className="relative px-[7%] pb-[7.5%] [text-shadow:0_2px_10px_rgba(0,0,0,0.55)]">
         <p className="line-clamp-2 font-journal text-[10cqw] font-semibold leading-[1] tracking-[-0.02em] text-surface">
           {project.name}
         </p>
@@ -772,6 +762,11 @@ function ShareCardModal({
   const stats = getStats(project, sections, materials, daysWorked)
   const craftAndCategory = [stats.craftTypeLabel, categoryLabel].filter(Boolean).join(' · ')
   const TemplateComponent = TEMPLATE_COMPONENTS[activeTemplateId]
+  // B ya no depende de la foto de portada del proyecto — exporta sobre
+  // transparente para que la usuaria la superponga a su propia foto o
+  // vídeo al compartir (más libertad creativa que fijar la portada
+  // guardada). C sigue usando esa portada como franja fija.
+  const needsCoverPhoto = activeTemplateId === 'C' && !project.cover
 
   // Exporta siempre al master 1080px de ancho (handoff: "el mismo
   // componente a 1080px; cqw hace el resto") calculando el pixelRatio
@@ -968,6 +963,15 @@ function ShareCardModal({
               />
             </div>
           </div>
+
+          {needsCoverPhoto && (
+            <p className="mb-4 text-center font-ui text-xs leading-[1.5] text-ink/50">
+              Esta plantilla usa la foto de portada del proyecto — sin foto,
+              sale con este relleno neutro. Añádela desde{' '}
+              <b className="font-bold text-ink/70">Editar proyecto</b> y
+              vuelve a intentarlo.
+            </p>
+          )}
 
           {error && (
             <p className="mb-3 text-center text-sm text-danger">{error}</p>
