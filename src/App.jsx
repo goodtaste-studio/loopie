@@ -14,10 +14,12 @@ import AccountPage from './pages/AccountPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import CategoriesSettingsPage from './pages/CategoriesSettingsPage'
 import SettingsHubPage from './pages/SettingsHubPage'
+import PreferencesPage from './pages/PreferencesPage'
 import WelcomeChoicePage from './pages/WelcomeChoicePage'
 import { useAuth } from './hooks/useAuth'
 import { usePieceTypes } from './hooks/usePieceTypes'
 import { useProjects } from './hooks/useProjects'
+import { useUserPreferences } from './hooks/useUserPreferences'
 import { hasMadeOnboardingChoice } from './lib/onboardingChoice'
 
 function CenteredMessage({ children }) {
@@ -95,6 +97,7 @@ function App() {
     reassignPieceType,
     loading: projectsLoading,
   } = useProjects(userId)
+  const { timerEnabled, setTimerEnabled } = useUserPreferences(userId)
 
   if (authLoading) {
     return <CenteredMessage>Cargando...</CenteredMessage>
@@ -215,6 +218,7 @@ function App() {
                   onRemovePieceType={removePieceType}
                   onUpdatePieceTypeColor={updatePieceTypeColor}
                   onReassignPieceType={reassignPieceType}
+                  timerEnabled={timerEnabled}
                 />
               )}
             </RequireSession>
@@ -237,6 +241,7 @@ function App() {
                   onRemovePieceType={removePieceType}
                   onUpdatePieceTypeColor={updatePieceTypeColor}
                   onReassignPieceType={reassignPieceType}
+                  timerEnabled={timerEnabled}
                 />
               )}
             </RequireSession>
@@ -272,6 +277,16 @@ function App() {
                 pieceTypes={pieceTypes}
                 onUpdatePieceTypeColor={updatePieceTypeColor}
               />
+            )
+          }
+        />
+        <Route
+          path="/ajustes/preferencias"
+          element={
+            !userId ? (
+              <Navigate to="/login" replace />
+            ) : (
+              <PreferencesPage timerEnabled={timerEnabled} onSetTimerEnabled={setTimerEnabled} />
             )
           }
         />

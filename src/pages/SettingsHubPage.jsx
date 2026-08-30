@@ -21,6 +21,16 @@ function PaletteIcon() {
   )
 }
 
+function SlidersIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0">
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2.2" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="17" r="2.2" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 function ChevronIcon() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px] shrink-0 text-[#8A837A]">
@@ -63,6 +73,7 @@ function SettingsHubPage() {
           <div className="divide-y divide-ink/[0.07] overflow-hidden rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface">
             <SettingsRow icon={<PersonIcon />} label="Cuenta" onClick={() => navigate('/cuenta')} />
             <SettingsRow icon={<PaletteIcon />} label="Categorías" onClick={() => navigate('/ajustes/categorias')} />
+            <SettingsRow icon={<SlidersIcon />} label="Preferencias" onClick={() => navigate('/ajustes/preferencias')} />
           </div>
         </div>
       </div>

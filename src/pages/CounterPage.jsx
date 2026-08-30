@@ -49,6 +49,16 @@ function pluralize(unit) {
   return /[aeiouáéíóú]$/i.test(unit) ? `${unit}s` : `${unit}es`
 }
 
+// `00:00` hasta la hora, `1:14:08` en h:mm:ss a partir de ahí — sin
+// décimas (handoff "Loopie Cronometro y Preferencias").
+function formatElapsed(totalSeconds) {
+  const h = Math.floor(totalSeconds / 3600)
+  const m = Math.floor((totalSeconds % 3600) / 60)
+  const s = totalSeconds % 60
+  const pad = (n) => String(n).padStart(2, '0')
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
+}
+
 // Copy en minúscula para el subtítulo del Contador ("Jersey · en marcha"),
 // distinto del label de STATUS_V2 (chips de P1/P2, en mayúscula uppercase
 // vía CSS y con otra voz — "En progreso"). Solo para esta pantalla.
@@ -154,7 +164,36 @@ function ChevronRightIcon() {
   )
 }
 
-function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
+function PlayIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[15px] w-[15px] text-ink-2">
+      <path d="M8 5.5v13l11-6.5z" />
+    </svg>
+  )
+}
+
+function PauseBarsIcon() {
+  return (
+    <span className="flex shrink-0 gap-[3.5px]">
+      <span className="h-[14px] w-1 rounded-[1.5px] bg-lime" />
+      <span className="h-[14px] w-1 rounded-[1.5px] bg-lime" />
+    </span>
+  )
+}
+
+// Cronómetro por proyecto (handoff "Loopie Cronometro y Preferencias"):
+// pastilla colgada bajo el número de fila, gated por la preferencia
+// `timerEnabled` (Ajustes → Preferencias, apagada por defecto). Nace
+// siempre pausada al entrar — nunca se reanuda sola, ni siquiera si el
+// proyecto tenía tiempo corriendo cuando se salió la última vez, para
+// que "aparece pausado, sin aviso" (handoff) sea literal.
+//
+// Mitigación de suspensión del dispositivo: cada tick recalcula el delta
+// real contra el reloj de pared (no asume que pasó 1s exacto) y descarta
+// saltos > 60s — así un móvil que se bloquea con la pantalla de Contador
+// ya abierta (sin disparar visibilitychange, p. ej. el propio bloqueo de
+// pantalla en algunos Android) no computa como tiempo trabajado real.
+function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEnabled }) {
   const pieceType = pieceTypes.find((pt) => pt.id === project.pieceType)
   const categoryColor = getCategoryColor(pieceType)
   const accentBg = categoryColor ? categoryColor.bg : 'bg-ink'
@@ -170,13 +209,124 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
   const [editingName, setEditingName] = useState('')
   const toastTimerRef = useRef(null)
 
+  const [elapsedSecs, setElapsedSecs] = useState(project.timeSpentSeconds ?? 0)
+  const [timerRunning, setTimerRunning] = useState(false)
+  const runningRef = useRef(false)
+  const elapsedSecsRef = useRef(elapsedSecs)
+  const lastTickRef = useRef(null)
+  const wakeLockRef = useRef(null)
+
+  useEffect(() => {
+    runningRef.current = timerRunning
+  }, [timerRunning])
+
+  useEffect(() => {
+    elapsedSecsRef.current = elapsedSecs
+  }, [elapsedSecs])
+
   useEffect(() => {
     setCurrent(project.currentCount ?? 0)
     setSectionStart(project.sectionStart ?? 0)
     setHistory([])
+    setElapsedSecs(project.timeSpentSeconds ?? 0)
+    setTimerRunning(false)
     fetchCounterSections(project.id).then(setSections).catch(console.error)
+
+    // Al cambiar de proyecto o salir de Contador: si el cronómetro seguía
+    // corriendo, se guarda su acumulado antes de soltar — nunca debe
+    // seguir corriendo en segundo plano acumulando tiempo falso.
+    return () => {
+      if (runningRef.current) {
+        onUpdateProject(project.id, { timeSpentSeconds: elapsedSecsRef.current }).catch(console.error)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id])
+
+  // Cifras del cronómetro: cada tick recalcula contra Date.now() (no
+  // asume 1000ms exactos) y descarta saltos > 60s, para que una
+  // suspensión del dispositivo con la pantalla todavía visible no sume
+  // ese hueco como tiempo trabajado. Guarda un snapshot cada 20s mientras
+  // corre, para no perder más que ese margen si la app se cierra sin
+  // pasar por pausa/salida (crash, cierre forzado del SO).
+  useEffect(() => {
+    if (!timerRunning) return
+    lastTickRef.current = Date.now()
+    const tick = setInterval(() => {
+      const now = Date.now()
+      const delta = now - lastTickRef.current
+      lastTickRef.current = now
+      if (delta <= 60000) {
+        setElapsedSecs((s) => s + Math.round(delta / 1000))
+      }
+    }, 1000)
+    const save = setInterval(() => {
+      onUpdateProject(project.id, { timeSpentSeconds: elapsedSecsRef.current }).catch(console.error)
+    }, 20000)
+    return () => {
+      clearInterval(tick)
+      clearInterval(save)
+    }
+    // onUpdateProject se recrea en cada render de App (no está memoizado) —
+    // usar solo `timerRunning` como dependencia evita reiniciar los
+    // intervalos (y perder precisión del tick) en cada +1/-1 mientras corre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerRunning])
+
+  const requestWakeLock = async () => {
+    if (!('wakeLock' in navigator)) return
+    try {
+      wakeLockRef.current = await navigator.wakeLock.request('screen')
+    } catch {
+      // Degrada en silencio (batería baja, permiso denegado, etc.) — la
+      // pantalla simplemente se bloqueará como hoy, sin aviso ni error.
+    }
+  }
+
+  const releaseWakeLock = () => {
+    wakeLockRef.current?.release().catch(() => {})
+    wakeLockRef.current = null
+  }
+
+  // Wake Lock: pedido mientras Contador está abierto, sin representación
+  // visual ni toggle propio (handoff). Independiente de `timerEnabled` —
+  // aplica aunque el cronómetro esté apagado.
+  useEffect(() => {
+    requestWakeLock()
+    return () => releaseWakeLock()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Pausa automática al perder visibilidad (cambio de app, bloqueo de
+  // pantalla) — nunca se reanuda sola al volver. El navegador libera el
+  // Wake Lock solo al ocultarse; al recuperar visibilidad hay que
+  // volver a pedirlo explícitamente si seguimos en esta pantalla.
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        pauseTimer()
+      } else if (document.visibilityState === 'visible') {
+        requestWakeLock()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const pauseTimer = () => {
+    if (!runningRef.current) return
+    onUpdateProject(project.id, { timeSpentSeconds: elapsedSecsRef.current }).catch(console.error)
+    setTimerRunning(false)
+  }
+
+  const toggleTimer = () => {
+    if (runningRef.current) {
+      pauseTimer()
+    } else {
+      setTimerRunning(true)
+    }
+  }
 
   const showToast = (msg) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
@@ -224,20 +374,26 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
   }
 
   // Reiniciar ya no es solo poner current_count a 0: borra también el
-  // historial de secciones guardadas y de días trabajados, así que no pasa
-  // por persist() — eso volvería a registrar hoy como "día trabajado"
-  // justo después de borrar counter_activity_days. La Meta (targetCount)
+  // historial de secciones guardadas, de días trabajados y (si el
+  // cronómetro existe para este proyecto) su tiempo acumulado — anotado
+  // como pendiente en el handoff anterior, ahora que time_spent_seconds
+  // ya existe. No pasa por persist()/pauseTimer(): ambos volverían a
+  // escribir un valor que estamos a punto de pisar con el reset (persist
+  // registraría hoy como "día trabajado" de nuevo, pauseTimer guardaría
+  // el acumulado viejo justo antes de ponerlo a 0). La Meta (targetCount)
   // no se toca, sigue igual que antes. El número sigue siendo deshacible
   // con "Deshacer" (se apila en `history` como cualquier otro cambio),
-  // pero las secciones y los días borrados no — de ahí que el diálogo de
-  // confirmación ya no prometa que todo esto es reversible.
+  // pero las secciones, los días y el tiempo borrados no — de ahí que el
+  // diálogo de confirmación ya no prometa que todo esto es reversible.
   const confirmReset = () => {
     setHistory((prev) => [...prev, { current, sectionStart }])
     setResetConfirmOpen(false)
     setCurrent(0)
     setSectionStart(0)
     setSections([])
-    onUpdateProject(project.id, { currentCount: 0, sectionStart: 0 }).catch(console.error)
+    setTimerRunning(false)
+    setElapsedSecs(0)
+    onUpdateProject(project.id, { currentCount: 0, sectionStart: 0, timeSpentSeconds: 0 }).catch(console.error)
     deleteCounterSections(project.id).catch(console.error)
     deleteCounterActivityDays(project.id).catch(console.error)
     showToast('Contador y su historial reiniciados')
@@ -315,6 +471,25 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
         <div key={current} className="animate-counter-pop my-1 font-journal text-[150px] font-medium leading-[0.86] tracking-[-0.03em] text-ink">
           {current}
         </div>
+        {timerEnabled && (
+          <button
+            type="button"
+            onClick={toggleTimer}
+            aria-label={timerRunning ? 'Pausar cronómetro' : 'Iniciar cronómetro'}
+            className={`mt-[26px] flex h-[46px] items-center gap-[11px] rounded-full pl-4 pr-5 transition active:scale-[0.97] ${
+              timerRunning ? 'bg-ink' : 'border-[1.5px] border-ink/20 bg-transparent'
+            }`}
+          >
+            {timerRunning ? <PauseBarsIcon /> : <PlayIcon />}
+            <span
+              className={`font-ui text-[19px] font-medium tracking-[0.01em] [font-variant-numeric:tabular-nums] ${
+                timerRunning ? 'text-lime' : 'text-ink-2'
+              }`}
+            >
+              {formatElapsed(elapsedSecs)}
+            </span>
+          </button>
+        )}
         {hasTarget && (
           <>
             <div className="font-journal text-[19px] italic text-muted">
@@ -494,9 +669,9 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
           >
             <p className="font-journal text-lg font-semibold text-ink">¿Reiniciar el contador a 0?</p>
             <p className="mt-1.5 font-ui text-sm text-ink-2">
-              Vas a poner a 0 los {current} {unitPlural} contados y borrar las secciones
-              guardadas y el historial de días trabajados de este proyecto. Esta acción no se
-              puede deshacer.
+              {timerEnabled
+                ? `Vas a poner a 0 los ${current} ${unitPlural} contados y borrar las secciones guardadas, el historial de días trabajados y el tiempo acumulado del cronómetro de este proyecto. Esta acción no se puede deshacer.`
+                : `Vas a poner a 0 los ${current} ${unitPlural} contados y borrar las secciones guardadas y el historial de días trabajados de este proyecto. Esta acción no se puede deshacer.`}
             </p>
             <div className="mt-5 flex flex-col gap-2">
               <button
@@ -717,6 +892,7 @@ function CounterPage({
   onRemovePieceType,
   onUpdatePieceTypeColor,
   onReassignPieceType,
+  timerEnabled,
 }) {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -760,6 +936,7 @@ function CounterPage({
       pieceTypes={pieceTypes}
       onUpdateProject={onUpdateProject}
       onBack={() => navigate(id ? `/proyectos/${id}` : '/')}
+      timerEnabled={timerEnabled}
     />
   )
 }

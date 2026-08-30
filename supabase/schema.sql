@@ -664,3 +664,41 @@ create policy "delete activity days of own projects" on public.counter_activity_
             where projects.id = counter_activity_days.project_id
             and projects.user_id = auth.uid())
   );
+
+-- ============================================================
+-- MIGRACIÓN: Cronómetro en Contador (handoff "Loopie Cronometro y
+-- Preferencias").
+--
+-- 1. projects.time_spent_seconds: acumulado total de tiempo cronometrado
+--    por proyecto — mutable, se sobrescribe en cada snapshot (igual que
+--    current_count), no es un log por sesión.
+--
+-- 2. user_preferences: una fila por usuaria, hoy solo con el toggle de
+--    "cronómetro en el contador" (apagado por defecto — la AUSENCIA de
+--    fila ya se lee como false en el cliente, no hace falta seed). Vive
+--    a nivel de cuenta, no de proyecto ni de dispositivo, para que
+--    aplique igual a invitadas (auth anónima) y a cuentas reales.
+--
+-- Seguro de re-ejecutar.
+-- ============================================================
+alter table public.projects add column if not exists time_spent_seconds integer not null default 0;
+
+create table if not exists public.user_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  timer_enabled boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_preferences enable row level security;
+
+drop policy if exists "select own preferences" on public.user_preferences;
+create policy "select own preferences" on public.user_preferences
+  for select using (user_id = auth.uid());
+
+drop policy if exists "insert own preferences" on public.user_preferences;
+create policy "insert own preferences" on public.user_preferences
+  for insert with check (user_id = auth.uid());
+
+drop policy if exists "update own preferences" on public.user_preferences;
+create policy "update own preferences" on public.user_preferences
+  for update using (user_id = auth.uid());

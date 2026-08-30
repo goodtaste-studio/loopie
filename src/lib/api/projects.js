@@ -17,6 +17,7 @@ function fromRow(row) {
     targetCount: row.target_count,
     currentCount: row.current_count ?? 0,
     sectionStart: row.section_start ?? 0,
+    timeSpentSeconds: row.time_spent_seconds ?? 0,
     createdAt: row.created_at ? row.created_at.slice(0, 10) : null,
     finishedAt: row.completed_at ? row.completed_at.slice(0, 10) : null,
     lastActivityAt: row.last_activity_at ?? row.created_at,
@@ -36,6 +37,7 @@ function toRow(project) {
   if (project.targetCount !== undefined) row.target_count = project.targetCount || null
   if (project.currentCount !== undefined) row.current_count = project.currentCount
   if (project.sectionStart !== undefined) row.section_start = project.sectionStart
+  if (project.timeSpentSeconds !== undefined) row.time_spent_seconds = project.timeSpentSeconds
   if (project.finishedAt !== undefined) {
     row.completed_at = project.finishedAt ? `${project.finishedAt}T00:00:00Z` : null
   }
