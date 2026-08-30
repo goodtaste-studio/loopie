@@ -176,7 +176,7 @@ function CategoriesSettingsPage({ pieceTypes, onUpdatePieceTypeColor }) {
             <span className="font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">
               De fábrica
             </span>
-            <span className="font-ui text-[11px] text-[#B0A99C]">toca para dar color</span>
+            <span className="font-ui text-[11px] text-[#B0A99C]">toca para cambiar color</span>
           </div>
           <div className="mb-7 divide-y divide-ink/[0.07] overflow-hidden rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface">
             {fixedTypes.map((pt) => (
@@ -188,7 +188,7 @@ function CategoriesSettingsPage({ pieceTypes, onUpdatePieceTypeColor }) {
             <span className="font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">
               Tuyas
             </span>
-            <span className="font-ui text-[11px] text-[#B0A99C]">toca para dar color</span>
+            <span className="font-ui text-[11px] text-[#B0A99C]">toca para cambiar color</span>
           </div>
           <div className="divide-y divide-ink/[0.07] overflow-hidden rounded-[18px] border-[1.5px] border-ink/[0.14] bg-surface">
             {customTypes.map((pt) => (
@@ -197,9 +197,8 @@ function CategoriesSettingsPage({ pieceTypes, onUpdatePieceTypeColor }) {
           </div>
 
           <p className="mt-4 font-ui text-[12px] leading-[1.5] text-[#B0A99C]">
-            El color es opt-in para cualquier categoría, también las 4 de fábrica: arrancan con
-            su color de siempre, pero puedes cambiarlo o quitarlo cuando quieras. Dos categorías
-            pueden compartir color.
+            El color es opcional y lo puedes cambiar cuando quieras, en cualquier categoría. Las
+            de fábrica ya vienen con uno; las tuyas empiezan sin color hasta que elijas.
           </p>
         </div>
       </div>
