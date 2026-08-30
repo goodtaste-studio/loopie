@@ -65,8 +65,8 @@ function PreferencesPage({ timerEnabled, onSetTimerEnabled }) {
               />
             </div>
             <p className="mt-3 font-ui text-[13px] leading-[1.5] text-[#8A837A]">
-              Mide el tiempo que pasas en el contador de un proyecto. Lo pones en marcha y lo
-              paras tú; si lo apagas, no aparece.
+              Mide el tiempo que te lleva hacer un proyecto. Se inicia y se pausa a mano.
+              Actívalo cuando quieras usarlo.
             </p>
           </div>
         </div>
