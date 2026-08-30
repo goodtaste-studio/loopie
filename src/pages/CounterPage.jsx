@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCategoryColor } from '../data/pieceTypes'
-import { fetchCounterSections, createCounterSection, renameCounterSection } from '../lib/api/counterSections'
-import { recordCounterActivity } from '../lib/api/counterActivity'
+import { fetchCounterSections, createCounterSection, renameCounterSection, deleteCounterSections } from '../lib/api/counterSections'
+import { recordCounterActivity, deleteCounterActivityDays } from '../lib/api/counterActivity'
 import BottomNav from '../components/BottomNav'
 import ProjectFormModal from '../components/ProjectFormModal'
 
@@ -223,18 +223,24 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
     persist({ currentCount: last.current, sectionStart: last.sectionStart })
   }
 
-  // Ajuste de seguridad (no viene del handoff): Reiniciar pone a 0 una
-  // cuenta que ahora alimenta el progreso real del proyecto — un toque
-  // accidental podría resetear visualmente el avance. Se pide confirmación
-  // explícita antes de ejecutar, aunque la acción sea deshacible con
-  // "Deshacer" después.
+  // Reiniciar ya no es solo poner current_count a 0: borra también el
+  // historial de secciones guardadas y de días trabajados, así que no pasa
+  // por persist() — eso volvería a registrar hoy como "día trabajado"
+  // justo después de borrar counter_activity_days. La Meta (targetCount)
+  // no se toca, sigue igual que antes. El número sigue siendo deshacible
+  // con "Deshacer" (se apila en `history` como cualquier otro cambio),
+  // pero las secciones y los días borrados no — de ahí que el diálogo de
+  // confirmación ya no prometa que todo esto es reversible.
   const confirmReset = () => {
     setHistory((prev) => [...prev, { current, sectionStart }])
     setResetConfirmOpen(false)
     setCurrent(0)
     setSectionStart(0)
-    persist({ currentCount: 0, sectionStart: 0 })
-    showToast('Contador reiniciado a 0')
+    setSections([])
+    onUpdateProject(project.id, { currentCount: 0, sectionStart: 0 }).catch(console.error)
+    deleteCounterSections(project.id).catch(console.error)
+    deleteCounterActivityDays(project.id).catch(console.error)
+    showToast('Contador y su historial reiniciados')
   }
 
   const saveSection = async () => {
@@ -488,9 +494,9 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack }) {
           >
             <p className="font-journal text-lg font-semibold text-ink">¿Reiniciar el contador a 0?</p>
             <p className="mt-1.5 font-ui text-sm text-ink-2">
-              {current > 0
-                ? `Vas a poner a 0 los ${current} ${unitPlural} contados — puedes deshacerlo después con "Deshacer".`
-                : 'El contador ya está en 0.'}
+              Vas a poner a 0 los {current} {unitPlural} contados y borrar las secciones
+              guardadas y el historial de días trabajados de este proyecto. Esta acción no se
+              puede deshacer.
             </p>
             <div className="mt-5 flex flex-col gap-2">
               <button

@@ -15,6 +15,16 @@ export async function recordCounterActivity(projectId) {
   if (error) throw error
 }
 
+// Reiniciar el contador (ver confirmReset en CounterPage.jsx) borra todo
+// el historial de días trabajados — "días trabajados" vuelve a 0.
+export async function deleteCounterActivityDays(projectId) {
+  const { error } = await supabase
+    .from('counter_activity_days')
+    .delete()
+    .eq('project_id', projectId)
+  if (error) throw error
+}
+
 export async function fetchCounterActivityDaysCount(projectId) {
   const { count, error } = await supabase
     .from('counter_activity_days')

@@ -649,3 +649,18 @@ create policy "insert activity days for own projects" on public.counter_activity
             where projects.id = counter_activity_days.project_id
             and projects.user_id = auth.uid())
   );
+
+-- ============================================================
+-- MIGRACIÓN: política de borrado para counter_activity_days — "Reiniciar"
+-- en el Contador ahora borra también el historial de días trabajados
+-- (ver deleteCounterActivityDays en src/lib/api/counterActivity.js), lo
+-- que necesita permiso de delete que no existía cuando se creó la tabla.
+-- Seguro de re-ejecutar.
+-- ============================================================
+drop policy if exists "delete activity days of own projects" on public.counter_activity_days;
+create policy "delete activity days of own projects" on public.counter_activity_days
+  for delete using (
+    exists (select 1 from public.projects
+            where projects.id = counter_activity_days.project_id
+            and projects.user_id = auth.uid())
+  );

@@ -33,6 +33,17 @@ export async function createCounterSection(projectId, { from, to }) {
   return fromRow(data)
 }
 
+// Reiniciar el contador (ver confirmReset en CounterPage.jsx) borra todas
+// las secciones: sus rangos {from, to} quedan incoherentes en cuanto la
+// cuenta vuelve a 0.
+export async function deleteCounterSections(projectId) {
+  const { error } = await supabase
+    .from('counter_sections')
+    .delete()
+    .eq('project_id', projectId)
+  if (error) throw error
+}
+
 // Renombrar una sección guardada ("Manga", "Cuello"...) — update dedicado
 // y mínimo, no toca from_count/to_count. `name` vacío/null vuelve a
 // mostrar el "Sección {n}" genérico calculado por posición.
