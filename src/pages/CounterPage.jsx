@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCategoryColor } from '../data/pieceTypes'
-import { fetchCounterSections, createCounterSection, renameCounterSection, deleteCounterSections } from '../lib/api/counterSections'
+import { fetchCounterSections, createCounterSection, renameCounterSection, deleteCounterSection, deleteCounterSections } from '../lib/api/counterSections'
 import { recordCounterActivity, deleteCounterActivityDays } from '../lib/api/counterActivity'
 import BottomNav from '../components/BottomNav'
 import ProjectFormModal from '../components/ProjectFormModal'
@@ -148,6 +148,16 @@ function PencilIcon() {
   )
 }
 
+function TrashIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+      <path d="M3 6h18" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="m19 6-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+    </svg>
+  )
+}
+
 function BookmarkIcon() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
@@ -207,6 +217,7 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
   const [editingSectionId, setEditingSectionId] = useState(null)
   const [editingName, setEditingName] = useState('')
+  const [sectionDeleteConfirm, setSectionDeleteConfirm] = useState(null)
   const toastTimerRef = useRef(null)
 
   const [elapsedSecs, setElapsedSecs] = useState(project.timeSpentSeconds ?? 0)
@@ -427,6 +438,15 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
     renameCounterSection(sec.id, nextName).catch(console.error)
   }
 
+  const confirmDeleteSection = () => {
+    if (!sectionDeleteConfirm) return
+    const id = sectionDeleteConfirm.id
+    setSections((prev) => prev.filter((s) => s.id !== id))
+    setSectionDeleteConfirm(null)
+    deleteCounterSection(id).catch(console.error)
+    showToast('Sección eliminada')
+  }
+
   const sectionsCount = sections.length
   const summary = sectionsCount
     ? `${sectionsCount} ${sectionsCount === 1 ? 'sección guardada' : 'secciones guardadas'} · toca para ver`
@@ -641,6 +661,14 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
                         </div>
                       </div>
                       <span className="shrink-0 font-journal text-xl font-semibold text-ink">+{sec.to - sec.from}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSectionDeleteConfirm(sec)}
+                        aria-label="Eliminar sección"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-3 transition hover:bg-danger/10 hover:text-danger"
+                      >
+                        <TrashIcon />
+                      </button>
                     </li>
                   )
                 })}
@@ -654,6 +682,41 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
             >
               Guardar sección actual
             </button>
+          </div>
+        </div>
+      )}
+
+      {sectionDeleteConfirm && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => setSectionDeleteConfirm(null)}
+        >
+          <div
+            className="w-full max-w-[320px] rounded-2xl bg-bone p-5 text-center shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="font-journal text-lg font-semibold text-ink">¿Eliminar esta sección?</p>
+            <p className="mt-1.5 font-ui text-sm text-ink-2">
+              Se perderá el tramo {sectionDeleteConfirm.from}–{sectionDeleteConfirm.to}
+              {sectionDeleteConfirm.name ? ` ("${sectionDeleteConfirm.name}")` : ''}. Esta acción
+              no se puede deshacer.
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={confirmDeleteSection}
+                className="rounded-full bg-danger py-2.5 font-ui text-sm font-bold text-bone transition active:scale-[0.98]"
+              >
+                Sí, eliminar
+              </button>
+              <button
+                type="button"
+                onClick={() => setSectionDeleteConfirm(null)}
+                className="py-2 font-ui text-sm font-medium text-ink-2"
+              >
+                Cancelar
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -44,6 +44,16 @@ export async function deleteCounterSections(projectId) {
   if (error) throw error
 }
 
+// Borra una sola sección (icono de papelera en la lista del Contador) —
+// distinto de deleteCounterSections (plural), que borra todas de golpe al
+// Reiniciar. Los números mostrados en la lista no se guardan en la fila:
+// se recalculan por posición al renderizar, así que al borrar una el resto
+// se renumera solo, sin dejar huecos.
+export async function deleteCounterSection(id) {
+  const { error } = await supabase.from('counter_sections').delete().eq('id', id)
+  if (error) throw error
+}
+
 // Renombrar una sección guardada ("Manga", "Cuello"...) — update dedicado
 // y mínimo, no toca from_count/to_count. `name` vacío/null vuelve a
 // mostrar el "Sección {n}" genérico calculado por posición.
