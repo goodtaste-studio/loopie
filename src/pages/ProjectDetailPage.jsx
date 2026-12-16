@@ -58,7 +58,7 @@ function MenuButton({ onClick }) {
   )
 }
 
-function ContextMenu({ open, onClose, onEdit, onDuplicate, onArchive, onShare, onDelete, onPause, onResume, canTogglePause, isPaused }) {
+function ContextMenu({ open, onClose, onEdit, onDuplicate, onArchive, onShare, onDelete, onPause, onResume, onUnarchive, onReopen, canTogglePause, canReopen, isPaused, isArchived }) {
   if (!open) return null
   const item = (icon, label, onSelect, danger) => (
     <button
@@ -83,6 +83,7 @@ function ContextMenu({ open, onClose, onEdit, onDuplicate, onArchive, onShare, o
           (isPaused
             ? item(<StatusIcon icon="play" className="h-[17px] w-[17px]" />, 'Reanudar', onResume)
             : item(<StatusIcon icon="pause" className="h-[17px] w-[17px]" />, 'Pausar', onPause))}
+        {canReopen && item(<StatusIcon icon="play" className="h-[17px] w-[17px]" />, 'Reabrir', onReopen)}
         {item(
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[17px] w-[17px]"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>,
           'Editar', onEdit,
@@ -93,7 +94,7 @@ function ContextMenu({ open, onClose, onEdit, onDuplicate, onArchive, onShare, o
         )}
         {item(
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[17px] w-[17px]"><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" /><path d="M10 13h4" /></svg>,
-          'Archivar', onArchive,
+          isArchived ? 'Desarchivar' : 'Archivar', isArchived ? onUnarchive : onArchive,
         )}
         {item(
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[17px] w-[17px]"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>,
@@ -196,6 +197,8 @@ function ProjectDetailPage({
   const craftTypeLabel = CRAFT_TYPE_META[project.craftType]?.label ?? ''
   const isPaused = project.status === 'pausado'
   const isActiveLike = project.status === 'en_progreso' || project.status === 'sin_empezar' || project.status === 'pausado'
+  const isArchived = project.status === 'archivado'
+  const canReopen = project.status === 'terminado' || project.status === 'abandonado'
 
   const hasTarget = Boolean(project.targetCount)
   const pct = hasTarget ? Math.min(100, Math.round((currentCount / project.targetCount) * 100)) : 0
@@ -211,9 +214,27 @@ function ProjectDetailPage({
   const changeStatus = async (updates) => {
     try {
       await onUpdateProject(project.id, updates)
+      return true
     } catch (error) {
       console.error(error)
       showError()
+      return false
+    }
+  }
+
+  // No se guarda en qué estado estaba antes de archivar, se deduce de lo que
+  // queda. Con filas contadas vuelve "pausado" y no "en marcha", para que no
+  // se cuele solo en la pestaña Contador.
+  const handleUnarchive = async () => {
+    const status = project.finishedAt ? 'terminado' : currentCount > 0 ? 'pausado' : 'sin_empezar'
+    if (await changeStatus({ status })) {
+      setToast({ icon: 'check', message: 'Proyecto desarchivado' })
+    }
+  }
+
+  const handleReopen = async () => {
+    if (await changeStatus({ status: 'en_progreso', finishedAt: null })) {
+      setToast({ icon: 'check', message: 'Proyecto reabierto' })
     }
   }
 
@@ -387,6 +408,16 @@ function ProjectDetailPage({
                 </div>
               </>
             )}
+
+            {(isArchived || canReopen) && (
+              <button
+                type="button"
+                onClick={isArchived ? handleUnarchive : handleReopen}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-[13px] border-[1.5px] border-ink/25 py-[13px] font-ui text-[13.5px] font-bold tracking-[0.03em] text-ink transition active:scale-[0.98]"
+              >
+                {isArchived ? 'Desarchivar' : 'Reabrir proyecto'}
+              </button>
+            )}
           </div>
 
           <div className="mb-[22px] flex flex-col gap-3">
@@ -473,7 +504,7 @@ function ProjectDetailPage({
             )}
           </div>
 
-          {project.status !== 'terminado' && (
+          {project.status !== 'terminado' && !isArchived && (
             <button
               type="button"
               onClick={() => setFinishOpen(true)}
@@ -501,6 +532,10 @@ function ProjectDetailPage({
         onDelete={() => setDeleteOpen(true)}
         onPause={handlePause}
         onResume={handleResume}
+        onUnarchive={handleUnarchive}
+        onReopen={handleReopen}
+        canReopen={canReopen}
+        isArchived={isArchived}
         canTogglePause={project.status === 'en_progreso' || project.status === 'pausado'}
         isPaused={isPaused}
       />
