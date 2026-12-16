@@ -535,8 +535,7 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
           aria-label={`Restar 1 ${unit}`}
           className="flex h-[70px] w-[70px] shrink-0 flex-col items-center justify-center rounded-[22px] border-[1.5px] border-ink/[0.18] bg-surface shadow-[0_3px_10px_rgba(58,52,46,0.06)] transition active:scale-[0.96]"
         >
-          <span className="font-ui text-[30px] font-bold leading-[0.7] text-ink">−</span>
-          <span className="mt-[5px] font-ui text-[8px] uppercase tracking-[0.1em] text-ink-2">1 {unit}</span>
+          <span className="font-journal text-[26px] font-semibold leading-[0.7] text-ink">−1</span>
         </button>
         <button
           type="button"
@@ -545,7 +544,6 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
           className="flex h-[70px] flex-1 items-center justify-center gap-3.5 rounded-[22px] bg-ink shadow-[0_10px_26px_rgba(58,52,46,0.28)] transition active:scale-[0.98]"
         >
           <span className="font-journal text-[42px] font-semibold leading-[0.7] text-lime">+1</span>
-          <span className="font-ui text-[11px] uppercase tracking-[0.18em] text-lime/[0.82]">{unit}</span>
         </button>
       </div>
 
