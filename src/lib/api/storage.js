@@ -43,3 +43,23 @@ export async function deleteDiaryPhotoFile(url) {
   const { error } = await supabase.storage.from('diary-photos').remove([path])
   if (error) throw error
 }
+
+// Apuntes reutiliza el bucket `diary-photos` (mismas policies, nada que
+// aprovisionar) — el cambio de Diario a Apuntes es de producto, no de
+// almacenamiento; las fotos migradas ya viven ahí.
+export async function uploadNotePhoto(file, userId) {
+  const ext = file.name.split('.').pop() || 'jpg'
+  const path = `${userId}/${crypto.randomUUID()}.${ext}`
+
+  const { error } = await supabase.storage
+    .from('diary-photos')
+    .upload(path, file, { cacheControl: '3600', upsert: false })
+  if (error) throw error
+
+  const { data } = supabase.storage.from('diary-photos').getPublicUrl(path)
+  return data.publicUrl
+}
+
+export async function deleteNotePhotoFile(url) {
+  return deleteDiaryPhotoFile(url)
+}

@@ -4,11 +4,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CRAFT_TYPE_META, DIFFICULTY_META, RECIPIENT_META } from '../data/projects'
 import { STATUS_V2, StatusIcon } from '../components/StatusBadge'
 import { fetchCounterSections } from '../lib/api/counterSections'
-import { fetchDiaryEntries } from '../lib/api/diaryEntries'
+import { fetchNotes } from '../lib/api/notes'
 import { fetchMaterials } from '../lib/api/materials'
 import { fetchCounterActivityDaysCount } from '../lib/api/counterActivity'
-import { formatRelativeTime } from '../lib/formatRelativeTime'
 import BottomNav from '../components/BottomNav'
+import NotesCard from '../components/NotesCard'
 import ProjectFormModal from '../components/ProjectFormModal'
 import ShareCardModal from '../components/ShareCardModal'
 import Toast from '../components/Toast'
@@ -134,7 +134,7 @@ function ProjectDetailPage({
   const [toast, setToast] = useState(null)
 
   const [sections, setSections] = useState([])
-  const [diaryEntries, setDiaryEntries] = useState([])
+  const [notes, setNotes] = useState([])
   const [materialsList, setMaterialsList] = useState([])
   const [daysWorked, setDaysWorked] = useState(0)
   const loadedRef = useRef(null)
@@ -151,13 +151,13 @@ function ProjectDetailPage({
     loadedRef.current = id
     Promise.all([
       fetchCounterSections(id),
-      fetchDiaryEntries(id),
+      fetchNotes(id),
       fetchMaterials(id),
       fetchCounterActivityDaysCount(id),
     ])
-      .then(([sectionsData, diary, materials, activityDaysCount]) => {
+      .then(([sectionsData, notesData, materials, activityDaysCount]) => {
         setSections(sectionsData)
-        setDiaryEntries(diary)
+        setNotes(notesData)
         setMaterialsList(materials)
         setDaysWorked(activityDaysCount)
       })
@@ -189,7 +189,6 @@ function ProjectDetailPage({
   const pct = hasTarget ? Math.min(100, Math.round((currentCount / project.targetCount) * 100)) : 0
   const remaining = hasTarget ? Math.max(0, project.targetCount - currentCount) : null
 
-  const latestDiary = diaryEntries.length > 0 ? diaryEntries[diaryEntries.length - 1] : null
   const materialSamples = materialsList.slice(0, 3)
   const materialsSummary = materialsList.length > 0
     ? [...new Set(materialsList.map((m) => m.color || m.name))].slice(0, 3).join(', ')
@@ -358,34 +357,13 @@ function ProjectDetailPage({
           </div>
 
           <div className="mb-[22px] flex flex-col gap-3">
-            <Link
-              to={`/proyectos/${id}/diario`}
-              className="flex items-center gap-[15px] rounded-[18px] bg-surface p-[17px] shadow-[0_3px_14px_rgba(58,52,46,0.07),0_1px_2px_rgba(58,52,46,0.04)] transition hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-ink/[0.08] text-ink">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[21px] w-[21px]">
-                  <path d="M4 5h16" />
-                  <path d="M4 12h16" />
-                  <path d="M4 19h9" />
-                </svg>
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-journal text-[19px] font-semibold leading-[1.15] text-ink">Diario</div>
-                {latestDiary ? (
-                  <>
-                    <div className="mt-[3px] truncate font-journal text-[13.5px] italic leading-[1.25] text-[#5A544C]">
-                      «{latestDiary.note}»
-                    </div>
-                    <div className="mt-1 font-ui text-[10px] uppercase tracking-[0.08em] text-[#A79E90]">
-                      {diaryEntries.length} entrada{diaryEntries.length === 1 ? '' : 's'} · {formatRelativeTime(`${latestDiary.date}T12:00:00`)}
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-[3px] font-ui text-[12.5px] text-[#A79E90]">Todavía no hay entradas</div>
-                )}
-              </div>
-              <ChevronRight />
-            </Link>
+            <NotesCard
+              notes={notes}
+              sections={sections}
+              projectId={id}
+              userId={userId}
+              onCreateNote={(created) => setNotes((prev) => [created, ...prev])}
+            />
 
             <Link
               to={`/proyectos/${id}/materiales`}

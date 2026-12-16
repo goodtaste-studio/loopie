@@ -715,3 +715,92 @@ alter table public.projects add column if not exists designer text not null defa
 
 alter table public.materials add column if not exists color_reference text not null default '';
 alter table public.materials add column if not exists grams_per_skein numeric;
+
+-- ============================================================
+-- NOTES ("Apuntes") — handoff "Ficha · Apuntes integrados (propuesta 1c)".
+-- Sustituye a Diario: vive embebido en la Ficha del proyecto, no en
+-- pantalla propia. Un apunte necesita al menos texto o foto (se valida en
+-- el cliente, no aquí, igual que el resto de formularios de esta app) y
+-- admite como máximo 1 foto — a diferencia de diary_photos (0 a N por
+-- entrada), por eso photo_url vive en la propia fila en vez de en una
+-- tabla aparte.
+--
+-- `section_id` referencia una sección guardada del contador del mismo
+-- proyecto; `on delete set null` implementa directamente la regla del
+-- handoff ("si se borra una sección, sus apuntes pasan a sin sección, no
+-- se borran") sin lógica aparte en la app.
+-- ============================================================
+create table if not exists public.notes (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  text text,
+  photo_url text,
+  section_id uuid references public.counter_sections(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notes_project_id_idx on public.notes(project_id);
+
+alter table public.notes enable row level security;
+
+drop policy if exists "select notes of own projects" on public.notes;
+create policy "select notes of own projects" on public.notes
+  for select using (
+    exists (select 1 from public.projects
+            where projects.id = notes.project_id
+            and projects.user_id = auth.uid())
+  );
+
+drop policy if exists "insert notes for own projects" on public.notes;
+create policy "insert notes for own projects" on public.notes
+  for insert with check (
+    exists (select 1 from public.projects
+            where projects.id = notes.project_id
+            and projects.user_id = auth.uid())
+  );
+
+drop policy if exists "update notes of own projects" on public.notes;
+create policy "update notes of own projects" on public.notes
+  for update using (
+    exists (select 1 from public.projects
+            where projects.id = notes.project_id
+            and projects.user_id = auth.uid())
+  );
+
+drop policy if exists "delete notes of own projects" on public.notes;
+create policy "delete notes of own projects" on public.notes
+  for delete using (
+    exists (select 1 from public.projects
+            where projects.id = notes.project_id
+            and projects.user_id = auth.uid())
+  );
+
+-- ============================================================
+-- MIGRACIÓN DE DATOS: Diario → Apuntes, una sola vez. Por cada entrada de
+-- diary_entries crea un note con el mismo texto y, si tenía fotos, la
+-- primera por `position` (decisión tomada con datos reales de producción:
+-- 5 entradas, 6 fotos en total, ninguna con más de 3 — se pierden 3 fotos
+-- sobrantes de un total de 6, el texto se conserva íntegro en las 5).
+-- diary_entries/diary_photos NO se borran aquí: quedan como copia de
+-- seguridad hasta confirmar que Apuntes se ve bien en producción. La
+-- guarda `where not exists` hace esta migración segura de re-ejecutar
+-- (usa project_id + created_at, que identifican la entrada de origen de
+-- forma práctica: created_at es un timestamptz con precisión de
+-- microsegundos, no una fecha truncada).
+-- ============================================================
+insert into public.notes (project_id, text, photo_url, created_at)
+select
+  de.project_id,
+  de.content,
+  (
+    select dp.url from public.diary_photos dp
+    where dp.diary_entry_id = de.id
+    order by dp.position asc
+    limit 1
+  ),
+  de.created_at
+from public.diary_entries de
+where not exists (
+  select 1 from public.notes n
+  where n.project_id = de.project_id and n.created_at = de.created_at
+);
