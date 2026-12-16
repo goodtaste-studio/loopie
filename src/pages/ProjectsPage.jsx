@@ -159,7 +159,7 @@ function ProjectsPage({
               </h2>
               <p className="mt-3 max-w-[280px] font-ui text-[13.5px] leading-[1.5] text-[#6F675D]">
                 Crea tu primer proyecto y Loopie llevará la cuenta de cada
-                fila, vuelta y cuadro por ti.
+                fila, vuelta y granny por ti.
               </p>
               <button
                 type="button"
