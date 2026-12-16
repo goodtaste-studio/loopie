@@ -432,7 +432,7 @@ function ProjectFormModal({
                     type="text"
                     value={form.unitLabel}
                     onChange={(event) => updateField('unitLabel')(event.target.value)}
-                    placeholder="filas"
+                    placeholder="fila"
                     className={inputClass}
                   />
                   <p className="mt-1.5 font-ui text-[11px] text-ink/40">unidad</p>

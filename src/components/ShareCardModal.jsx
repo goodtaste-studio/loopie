@@ -5,6 +5,7 @@ import { CRAFT_TYPE_META } from '../data/projects'
 import { getCategoryColorKey } from '../data/pieceTypes'
 import { StatusIcon } from './StatusBadge'
 import Toast from './Toast'
+import { unitFor } from '../lib/plural'
 
 const TEMPLATES = [
   { id: 'A', label: 'A · Journey' },
@@ -83,13 +84,6 @@ function formatShortDate(date) {
     .replace('.', '')
 }
 
-// Misma heurística que CounterPage.jsx: unidad es texto libre elegido al
-// crear el proyecto, sin plural guardado aparte.
-function pluralize(unit) {
-  if (!unit) return ''
-  return /[aeiouáéíóú]$/i.test(unit) ? `${unit}s` : `${unit}es`
-}
-
 function getStats(project, sections, materials, daysWorked) {
   const startDate = project.createdAt
     ? new Date(`${project.createdAt}T00:00:00`)
@@ -124,7 +118,8 @@ function getStats(project, sections, materials, daysWorked) {
     pct,
     currentCount,
     targetCount: project.targetCount,
-    unitPlural: pluralize(project.unitLabel),
+    // Concuerda con la cifra que acompaña: el objetivo si lo hay.
+    unitPlural: unitFor(hasTarget ? project.targetCount : currentCount, project.unitLabel),
     totalRounds: currentCount,
     sectionsCount: sections.length,
     materialsCount: materials.length,

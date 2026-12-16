@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import LoadError from './components/LoadError'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
 import DiaryPage from './pages/DiaryPage'
@@ -51,14 +52,20 @@ function CenteredMessage({ children }) {
 function RequireSession({ auth, children }) {
   const { userId, loading, continueAsGuest } = auth
   const [starting, setStarting] = useState(false)
+  const [startFailed, setStartFailed] = useState(false)
   const [showChoice, setShowChoice] = useState(() => !hasMadeOnboardingChoice())
 
   useEffect(() => {
-    if (!loading && !userId && !starting && !showChoice) {
+    if (!loading && !userId && !starting && !startFailed && !showChoice) {
       setStarting(true)
-      continueAsGuest().finally(() => setStarting(false))
+      continueAsGuest()
+        .catch((error) => {
+          console.error(error)
+          setStartFailed(true)
+        })
+        .finally(() => setStarting(false))
     }
-  }, [loading, userId, starting, showChoice, continueAsGuest])
+  }, [loading, userId, starting, startFailed, showChoice, continueAsGuest])
 
   if (loading) {
     return <CenteredMessage>Cargando...</CenteredMessage>
@@ -70,6 +77,12 @@ function RequireSession({ auth, children }) {
         onContinueGuest={continueAsGuest}
         onChoiceMade={() => setShowChoice(false)}
       />
+    )
+  }
+
+  if (!userId && startFailed) {
+    return (
+      <LoadError fullScreen message="No hemos podido entrar" onRetry={() => setStartFailed(false)} />
     )
   }
 
@@ -88,6 +101,8 @@ function App() {
     removePieceType,
     updatePieceTypeColor,
     loading: pieceTypesLoading,
+    error: pieceTypesError,
+    reload: reloadPieceTypes,
   } = usePieceTypes(userId)
   const {
     projects,
@@ -95,7 +110,11 @@ function App() {
     updateProject,
     deleteProject,
     reassignPieceType,
+    saveProgress,
+    unsavedIds,
     loading: projectsLoading,
+    error: projectsError,
+    reload: reloadProjects,
   } = useProjects(userId)
   const { timerEnabled, setTimerEnabled } = useUserPreferences(userId)
 
@@ -104,6 +123,22 @@ function App() {
   }
 
   const dataLoading = pieceTypesLoading || projectsLoading
+  const gate = (page) => {
+    if (dataLoading) return <CenteredMessage>Cargando...</CenteredMessage>
+    if (projectsError || pieceTypesError) {
+      return (
+        <LoadError
+          fullScreen
+          message="No hemos podido cargar tus proyectos"
+          onRetry={() => {
+            if (projectsError) reloadProjects()
+            if (pieceTypesError) reloadPieceTypes()
+          }}
+        />
+      )
+    }
+    return page
+  }
 
   return (
     <BrowserRouter>
@@ -135,9 +170,7 @@ function App() {
           path="/"
           element={
             <RequireSession auth={auth}>
-              {dataLoading ? (
-                <CenteredMessage>Cargando...</CenteredMessage>
-              ) : (
+              {gate(
                 <ProjectsPage
                   projects={projects}
                   onAddProject={addProject}
@@ -158,9 +191,7 @@ function App() {
           path="/proyectos/:id"
           element={
             <RequireSession auth={auth}>
-              {dataLoading ? (
-                <CenteredMessage>Cargando...</CenteredMessage>
-              ) : (
+              {gate(
                 <ProjectDetailPage
                   projects={projects}
                   onAddProject={addProject}
@@ -181,9 +212,7 @@ function App() {
           path="/proyectos/:id/diario"
           element={
             <RequireSession auth={auth}>
-              {dataLoading ? (
-                <CenteredMessage>Cargando...</CenteredMessage>
-              ) : (
+              {gate(
                 <DiaryPage projects={projects} userId={userId} />
               )}
             </RequireSession>
@@ -193,9 +222,7 @@ function App() {
           path="/proyectos/:id/materiales"
           element={
             <RequireSession auth={auth}>
-              {dataLoading ? (
-                <CenteredMessage>Cargando...</CenteredMessage>
-              ) : (
+              {gate(
                 <MaterialsPage projects={projects} />
               )}
             </RequireSession>
@@ -205,14 +232,13 @@ function App() {
           path="/contador"
           element={
             <RequireSession auth={auth}>
-              {dataLoading ? (
-                <CenteredMessage>Cargando...</CenteredMessage>
-              ) : (
+              {gate(
                 <CounterPage
                   projects={projects}
                   pieceTypes={pieceTypes}
                   userId={userId}
-                  onUpdateProject={updateProject}
+                  onSaveProgress={saveProgress}
+                  unsavedIds={unsavedIds}
                   onAddProject={addProject}
                   onAddPieceType={addPieceType}
                   onRemovePieceType={removePieceType}
@@ -228,14 +254,13 @@ function App() {
           path="/contador/:id"
           element={
             <RequireSession auth={auth}>
-              {dataLoading ? (
-                <CenteredMessage>Cargando...</CenteredMessage>
-              ) : (
+              {gate(
                 <CounterPage
                   projects={projects}
                   pieceTypes={pieceTypes}
                   userId={userId}
-                  onUpdateProject={updateProject}
+                  onSaveProgress={saveProgress}
+                  unsavedIds={unsavedIds}
                   onAddProject={addProject}
                   onAddPieceType={addPieceType}
                   onRemovePieceType={removePieceType}

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCategoryColor } from '../data/pieceTypes'
 import { fetchCounterSections, createCounterSection, renameCounterSection, deleteCounterSection, deleteCounterSections } from '../lib/api/counterSections'
-import { recordCounterActivity, deleteCounterActivityDays } from '../lib/api/counterActivity'
+import { deleteCounterActivityDays } from '../lib/api/counterActivity'
+import { unitFor } from '../lib/plural'
 import BottomNav from '../components/BottomNav'
 import ProjectFormModal from '../components/ProjectFormModal'
 
@@ -38,15 +39,6 @@ function clearDraft(userId) {
   } catch {
     // ver nota en saveDraft
   }
-}
-
-// Heurística de pluralización (es): la unidad es texto libre elegido al
-// crear el proyecto (fila, cuadro, vuelta...) — no se guarda un plural
-// aparte. Todas las unidades del handoff terminan en vocal (+s); +es cubre
-// el caso general de una unidad terminada en consonante.
-function pluralize(unit) {
-  if (!unit) return ''
-  return /[aeiouáéíóú]$/i.test(unit) ? `${unit}s` : `${unit}es`
 }
 
 // `00:00` hasta la hora, `1:14:08` en h:mm:ss a partir de ahí — sin
@@ -203,7 +195,7 @@ function PauseBarsIcon() {
 // saltos > 60s — así un móvil que se bloquea con la pantalla de Contador
 // ya abierta (sin disparar visibilitychange, p. ej. el propio bloqueo de
 // pantalla en algunos Android) no computa como tiempo trabajado real.
-function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEnabled }) {
+function ProjectCounter({ project, pieceTypes, onSaveProgress, unsaved, onBack, timerEnabled }) {
   const pieceType = pieceTypes.find((pt) => pt.id === project.pieceType)
   const categoryColor = getCategoryColor(pieceType)
   const accentBg = categoryColor ? categoryColor.bg : 'bg-ink'
@@ -212,6 +204,7 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
   const [sectionStart, setSectionStart] = useState(project.sectionStart ?? 0)
   const [history, setHistory] = useState([])
   const [sections, setSections] = useState([])
+  const [sectionsError, setSectionsError] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
@@ -241,14 +234,14 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
     setHistory([])
     setElapsedSecs(project.timeSpentSeconds ?? 0)
     setTimerRunning(false)
-    fetchCounterSections(project.id).then(setSections).catch(console.error)
+    loadSections()
 
     // Al cambiar de proyecto o salir de Contador: si el cronómetro seguía
     // corriendo, se guarda su acumulado antes de soltar — nunca debe
     // seguir corriendo en segundo plano acumulando tiempo falso.
     return () => {
       if (runningRef.current) {
-        onUpdateProject(project.id, { timeSpentSeconds: elapsedSecsRef.current }).catch(console.error)
+        onSaveProgress(project.id, { timeSpentSeconds: elapsedSecsRef.current })
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -272,13 +265,13 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
       }
     }, 1000)
     const save = setInterval(() => {
-      onUpdateProject(project.id, { timeSpentSeconds: elapsedSecsRef.current }).catch(console.error)
+      onSaveProgress(project.id, { timeSpentSeconds: elapsedSecsRef.current })
     }, 20000)
     return () => {
       clearInterval(tick)
       clearInterval(save)
     }
-    // onUpdateProject se recrea en cada render de App (no está memoizado) —
+    // onSaveProgress se recrea en cada render de App (no está memoizado) —
     // usar solo `timerRunning` como dependencia evita reiniciar los
     // intervalos (y perder precisión del tick) en cada +1/-1 mientras corre.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -327,7 +320,7 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
 
   const pauseTimer = () => {
     if (!runningRef.current) return
-    onUpdateProject(project.id, { timeSpentSeconds: elapsedSecsRef.current }).catch(console.error)
+    onSaveProgress(project.id, { timeSpentSeconds: elapsedSecsRef.current })
     setTimerRunning(false)
   }
 
@@ -339,26 +332,32 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
     }
   }
 
-  const showToast = (msg) => {
+  const showToast = (msg, isError = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    setToast(msg)
-    toastTimerRef.current = setTimeout(() => setToast(null), 2600)
+    setToast({ msg, isError })
+    toastTimerRef.current = setTimeout(() => setToast(null), isError ? 4000 : 2600)
+  }
+
+  const loadSections = () => {
+    setSectionsError(false)
+    fetchCounterSections(project.id)
+      .then(setSections)
+      .catch((error) => {
+        console.error(error)
+        setSectionsError(true)
+      })
   }
 
   const hasTarget = Boolean(project.targetCount)
   const pct = hasTarget ? Math.min(100, Math.round((current / project.targetCount) * 100)) : 0
   const restante = hasTarget ? Math.max(0, project.targetCount - current) : 0
   const unit = project.unitLabel || 'fila'
-  const unitPlural = pluralize(unit)
 
-  // Guardado implícito: cada +1/−1 persiste al instante, sin esperar
-  // confirmación (igual que el contador anterior) — la app tolera esta
-  // latencia de red por toque, no hace falta optimizar aquí.
+  // Guardado implícito: cada +1/−1 se anota al momento, sin esperar
+  // confirmación. Si no se puede subir, queda en el móvil y se reintenta
+  // (ver useProjects.saveProgress).
   const persist = (updates) => {
-    onUpdateProject(project.id, updates).catch(console.error)
-    if (updates.currentCount !== undefined) {
-      recordCounterActivity(project.id).catch(console.error)
-    }
+    onSaveProgress(project.id, updates, { countsAsActivity: updates.currentCount !== undefined })
   }
 
   const inc = () => {
@@ -384,29 +383,31 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
     persist({ currentCount: last.current, sectionStart: last.sectionStart })
   }
 
-  // Reiniciar ya no es solo poner current_count a 0: borra también el
-  // historial de secciones guardadas, de días trabajados y (si el
-  // cronómetro existe para este proyecto) su tiempo acumulado — anotado
-  // como pendiente en el handoff anterior, ahora que time_spent_seconds
-  // ya existe. No pasa por persist()/pauseTimer(): ambos volverían a
-  // escribir un valor que estamos a punto de pisar con el reset (persist
-  // registraría hoy como "día trabajado" de nuevo, pauseTimer guardaría
-  // el acumulado viejo justo antes de ponerlo a 0). La Meta (targetCount)
-  // no se toca, sigue igual que antes. El número sigue siendo deshacible
-  // con "Deshacer" (se apila en `history` como cualquier otro cambio),
-  // pero las secciones, los días y el tiempo borrados no — de ahí que el
-  // diálogo de confirmación ya no prometa que todo esto es reversible.
-  const confirmReset = () => {
-    setHistory((prev) => [...prev, { current, sectionStart }])
+  // Reiniciar pone la cuenta y el cronómetro a 0 y borra las secciones y los
+  // días trabajados. Esos borrados no se pueden recuperar, así que solo se
+  // aplica si el servidor los confirma: sin red no se toca nada. La Meta
+  // (targetCount) se mantiene, y el número sigue siendo deshacible.
+  const confirmReset = async () => {
     setResetConfirmOpen(false)
+    try {
+      await Promise.all([deleteCounterSections(project.id), deleteCounterActivityDays(project.id)])
+    } catch (error) {
+      console.error(error)
+      loadSections()
+      showToast('No se pudo reiniciar. Revisa tu conexión.', true)
+      return
+    }
+    setHistory((prev) => [...prev, { current, sectionStart }])
     setCurrent(0)
     setSectionStart(0)
     setSections([])
     setTimerRunning(false)
     setElapsedSecs(0)
-    onUpdateProject(project.id, { currentCount: 0, sectionStart: 0, timeSpentSeconds: 0 }).catch(console.error)
-    deleteCounterSections(project.id).catch(console.error)
-    deleteCounterActivityDays(project.id).catch(console.error)
+    onSaveProgress(
+      project.id,
+      { currentCount: 0, sectionStart: 0, timeSpentSeconds: 0 },
+      { resetActivity: true },
+    )
     showToast('Contador y su historial reiniciados')
   }
 
@@ -415,7 +416,14 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
       showToast('Cuenta algo antes de guardar el tramo')
       return
     }
-    const created = await createCounterSection(project.id, { from: sectionStart, to: current })
+    let created
+    try {
+      created = await createCounterSection(project.id, { from: sectionStart, to: current })
+    } catch (error) {
+      console.error(error)
+      showToast('No se pudo guardar la sección. Revisa tu conexión.', true)
+      return
+    }
     setSections((prev) => [...prev, created])
     setSectionStart(current)
     persist({ sectionStart: current })
@@ -435,22 +443,34 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
     setEditingSectionId(null)
     if (nextName === (sec.name ?? null)) return
     setSections((prev) => prev.map((s) => (s.id === sec.id ? { ...s, name: nextName } : s)))
-    renameCounterSection(sec.id, nextName).catch(console.error)
+    renameCounterSection(sec.id, nextName).catch((error) => {
+      console.error(error)
+      setSections((prev) => prev.map((s) => (s.id === sec.id ? { ...s, name: sec.name } : s)))
+      showToast('No se pudo cambiar el nombre. Revisa tu conexión.', true)
+    })
   }
 
-  const confirmDeleteSection = () => {
+  const confirmDeleteSection = async () => {
     if (!sectionDeleteConfirm) return
-    const id = sectionDeleteConfirm.id
-    setSections((prev) => prev.filter((s) => s.id !== id))
+    const { id } = sectionDeleteConfirm
     setSectionDeleteConfirm(null)
-    deleteCounterSection(id).catch(console.error)
+    try {
+      await deleteCounterSection(id)
+    } catch (error) {
+      console.error(error)
+      showToast('No se pudo eliminar la sección. Revisa tu conexión.', true)
+      return
+    }
+    setSections((prev) => prev.filter((s) => s.id !== id))
     showToast('Sección eliminada')
   }
 
   const sectionsCount = sections.length
   const summary = sectionsCount
     ? `${sectionsCount} ${sectionsCount === 1 ? 'sección guardada' : 'secciones guardadas'} · toca para ver`
-    : 'Guarda un tramo cuando termines una parte'
+    : sectionsError
+      ? 'No se pudieron cargar las secciones'
+      : 'Guarda un tramo cuando termines una parte'
 
   return (
     <div className="brand-v2 relative flex min-h-screen flex-col overflow-hidden bg-bone">
@@ -486,6 +506,12 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
         </button>
       </div>
 
+      {unsaved && (
+        <p role="status" className="mx-auto mt-3 shrink-0 rounded-full bg-danger/10 px-4 py-2 font-ui text-[12px] font-bold text-danger-deep">
+          Sin guardar · se reintentará solo
+        </p>
+      )}
+
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8">
         <div className="font-ui text-[11px] uppercase tracking-[0.42em] text-ink-3">{unit}</div>
         <div key={current} className="animate-counter-pop my-1 font-journal text-[150px] font-medium leading-[0.86] tracking-[-0.03em] text-ink">
@@ -513,7 +539,7 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
         {hasTarget && (
           <>
             <div className="font-journal text-[19px] italic text-muted">
-              de {project.targetCount} {unitPlural}
+              de {project.targetCount} {unitFor(project.targetCount, unit)}
             </div>
             <div className="my-[22px] h-[5px] w-[220px] overflow-hidden rounded-[4px] bg-ink/10">
               <div
@@ -522,7 +548,7 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
               />
             </div>
             <div className="font-ui text-xs text-ink-2">
-              <b className="font-bold text-ink">{pct}%</b> · quedan {restante} {unitPlural}
+              <b className="font-bold text-ink">{pct}%</b> · {restante === 1 ? 'queda' : 'quedan'} {restante} {unitFor(restante, unit)}
             </div>
           </>
         )}
@@ -547,17 +573,17 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
         </button>
       </div>
 
-      <div className="flex shrink-0 items-center justify-center gap-3.5 pb-2 font-ui text-[10.5px] text-ink-3">
+      <div className="flex shrink-0 items-center justify-center gap-2 font-ui text-[12.5px] font-medium text-ink-secondary">
         <button
           type="button"
           onClick={undo}
-          className={`inline-flex items-center gap-1.5 transition-opacity duration-200 ${history.length ? 'opacity-100' : 'opacity-30'}`}
+          className={`inline-flex min-h-11 items-center gap-1.5 px-3 transition-opacity duration-200 ${history.length ? 'opacity-100' : 'opacity-30'}`}
         >
           <UndoIcon />
           Deshacer
         </button>
         <span className="opacity-50">·</span>
-        <button type="button" onClick={() => setResetConfirmOpen(true)} className="inline-flex items-center gap-1.5">
+        <button type="button" onClick={() => setResetConfirmOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 px-3">
           <ResetIcon />
           Reiniciar
         </button>
@@ -582,9 +608,9 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
       </div>
 
       {toast && (
-        <div className="animate-counter-toast fixed bottom-[210px] left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-2xl bg-ink px-[17px] py-[13px] font-ui text-[13px] text-[#F3EFE4] shadow-[0_12px_30px_rgba(58,52,46,0.32)]">
-          <CheckIcon />
-          {toast}
+        <div className="animate-counter-toast fixed bottom-[210px] left-1/2 z-[80] flex w-max max-w-[calc(100%-32px)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-ink px-[17px] py-[13px] font-ui text-[13px] text-[#F3EFE4] shadow-[0_12px_30px_rgba(58,52,46,0.32)]">
+          {toast.isError ? <span aria-hidden="true" className="font-bold text-lime">!</span> : <CheckIcon />}
+          {toast.msg}
         </div>
       )}
 
@@ -613,7 +639,14 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
               </span>
             </div>
 
-            {sections.length === 0 ? (
+            {sectionsError ? (
+              <div role="alert" className="py-[18px] text-center">
+                <p className="font-journal text-[15px] italic text-ink-secondary">No se pudieron cargar las secciones</p>
+                <button type="button" onClick={loadSections} className="min-h-11 px-3 font-ui text-[13px] font-bold text-ink underline">
+                  Reintentar
+                </button>
+              </div>
+            ) : sections.length === 0 ? (
               <p className="py-[18px] text-center font-journal text-[15px] italic text-muted">
                 Aún no has guardado ninguna sección
               </p>
@@ -730,9 +763,9 @@ function ProjectCounter({ project, pieceTypes, onUpdateProject, onBack, timerEna
           >
             <p className="font-journal text-lg font-semibold text-ink">¿Reiniciar el contador a 0?</p>
             <p className="mt-1.5 font-ui text-sm text-ink-2">
-              {timerEnabled
-                ? `Vas a poner a 0 los ${current} ${unitPlural} contados y borrar las secciones guardadas, el historial de días trabajados y el tiempo acumulado del cronómetro de este proyecto. Esta acción no se puede deshacer.`
-                : `Vas a poner a 0 los ${current} ${unitPlural} contados y borrar las secciones guardadas y el historial de días trabajados de este proyecto. Esta acción no se puede deshacer.`}
+              El contador pasará de {current} {unitFor(current, unit)} a 0 y se borrarán las secciones
+              guardadas{timerEnabled ? ', el historial de días trabajados y el tiempo del cronómetro' : ' y el historial de días trabajados'} de
+              este proyecto. Esta acción no se puede deshacer.
             </p>
             <div className="mt-5 flex flex-col gap-2">
               <button
@@ -865,17 +898,17 @@ function FreeCounter({ userId, projects, pieceTypes, onAddProject, onAddPieceTyp
         </button>
       </div>
 
-      <div className="flex shrink-0 items-center justify-center gap-3.5 pb-3.5 font-ui text-[10.5px] text-ink-3">
+      <div className="flex shrink-0 items-center justify-center gap-2 pb-1 font-ui text-[12.5px] font-medium text-ink-secondary">
         <button
           type="button"
           onClick={undo}
-          className={`inline-flex items-center gap-1.5 transition-opacity duration-200 ${history.length ? 'opacity-100' : 'opacity-30'}`}
+          className={`inline-flex min-h-11 items-center gap-1.5 px-3 transition-opacity duration-200 ${history.length ? 'opacity-100' : 'opacity-30'}`}
         >
           <UndoIcon />
           Deshacer
         </button>
         <span className="opacity-50">·</span>
-        <button type="button" onClick={() => setResetConfirmOpen(true)} className="inline-flex items-center gap-1.5">
+        <button type="button" onClick={() => setResetConfirmOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 px-3">
           <ResetIcon />
           Reiniciar
         </button>
@@ -917,7 +950,7 @@ function FreeCounter({ userId, projects, pieceTypes, onAddProject, onAddPieceTyp
             <p className="font-journal text-lg font-semibold text-ink">¿Reiniciar el contador a 0?</p>
             <p className="mt-1.5 font-ui text-sm text-ink-2">
               {current > 0
-                ? `Vas a poner a 0 las ${current} filas contadas — puedes deshacerlo después con "Deshacer".`
+                ? `El contador pasará de ${current} ${unitFor(current, 'fila')} a 0. Puedes deshacerlo después con "Deshacer".`
                 : 'El contador ya está en 0.'}
             </p>
             <div className="mt-5 flex flex-col gap-2">
@@ -947,7 +980,8 @@ function CounterPage({
   projects,
   pieceTypes,
   userId,
-  onUpdateProject,
+  onSaveProgress,
+  unsavedIds,
   onAddProject,
   onAddPieceType,
   onRemovePieceType,
@@ -995,7 +1029,8 @@ function CounterPage({
     <ProjectCounter
       project={project}
       pieceTypes={pieceTypes}
-      onUpdateProject={onUpdateProject}
+      onSaveProgress={onSaveProgress}
+      unsaved={unsavedIds.has(project.id)}
       onBack={() => navigate(id ? `/proyectos/${id}` : '/')}
       timerEnabled={timerEnabled}
     />

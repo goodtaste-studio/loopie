@@ -275,7 +275,7 @@ function FilterPanel({
             })}
           </FilterSection>
 
-          <FilterSection label="Técnica" hint="elige una · dato nuevo">
+          <FilterSection label="Técnica" hint="elige una">
             <button
               type="button"
               onClick={() => setPendingCraftType('todas')}
@@ -322,7 +322,7 @@ function FilterPanel({
             })}
           </FilterSection>
 
-          <FilterSection label="Destinatario" hint="una o varias · dato nuevo">
+          <FilterSection label="Destinatario" hint="una o varias">
             {RECIPIENTS.map((recipient) => {
               const active = pendingRecipients.includes(recipient)
               return (

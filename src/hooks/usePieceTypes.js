@@ -38,10 +38,14 @@ async function seedDefaults(userId) {
 export function usePieceTypes(userId) {
   const [pieceTypes, setPieceTypes] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!userId) return
     let isMounted = true
+    setLoading(true)
+    setError(false)
 
     async function load() {
       const { data, error } = await supabase
@@ -52,7 +56,10 @@ export function usePieceTypes(userId) {
 
       if (error) {
         console.error(error)
-        if (isMounted) setLoading(false)
+        if (isMounted) {
+          setError(true)
+          setLoading(false)
+        }
         return
       }
 
@@ -75,7 +82,7 @@ export function usePieceTypes(userId) {
     return () => {
       isMounted = false
     }
-  }, [userId])
+  }, [userId, reloadKey])
 
   const addPieceType = async (label) => {
     const trimmed = label.trim()
@@ -109,12 +116,16 @@ export function usePieceTypes(userId) {
   }
 
   const removePieceType = async (id) => {
+    const previous = pieceTypes
     setPieceTypes((prev) => prev.filter((pieceType) => pieceType.id !== id))
     const { error } = await supabase
       .from('custom_categories')
       .delete()
       .eq('id', id)
-    if (error) console.error(error)
+    if (error) {
+      console.error(error)
+      setPieceTypes(previous)
+    }
   }
 
   // `color` es una de CATEGORY_COLOR_KEYS o null (vuelve al tratamiento
@@ -122,6 +133,7 @@ export function usePieceTypes(userId) {
   // isPermanentCategory para lo que sigue sin poder tocarse (borrar,
   // renombrar) en las de fábrica.
   const updatePieceTypeColor = async (id, color) => {
+    const previous = pieceTypes
     setPieceTypes((prev) =>
       prev.map((pieceType) =>
         pieceType.id === id ? { ...pieceType, color } : pieceType,
@@ -131,7 +143,10 @@ export function usePieceTypes(userId) {
       .from('custom_categories')
       .update({ color })
       .eq('id', id)
-    if (error) console.error(error)
+    if (error) {
+      console.error(error)
+      setPieceTypes(previous)
+    }
   }
 
   return {
@@ -140,5 +155,7 @@ export function usePieceTypes(userId) {
     removePieceType,
     updatePieceTypeColor,
     loading,
+    error,
+    reload: () => setReloadKey((key) => key + 1),
   }
 }

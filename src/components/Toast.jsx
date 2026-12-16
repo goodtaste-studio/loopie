@@ -20,6 +20,13 @@ function ToastIcon({ icon }) {
       </svg>
     )
   }
+  if (icon === 'warning') {
+    return (
+      <span aria-hidden="true" className="flex h-[18px] w-[18px] shrink-0 items-center justify-center font-ui text-base font-bold text-lime">
+        !
+      </span>
+    )
+  }
   if (icon === 'archive') {
     return (
       <svg

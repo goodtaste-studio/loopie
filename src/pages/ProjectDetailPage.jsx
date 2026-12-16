@@ -7,7 +7,9 @@ import { fetchCounterSections } from '../lib/api/counterSections'
 import { fetchNotes } from '../lib/api/notes'
 import { fetchMaterials } from '../lib/api/materials'
 import { fetchCounterActivityDaysCount } from '../lib/api/counterActivity'
+import { unitFor } from '../lib/plural'
 import BottomNav from '../components/BottomNav'
+import LoadError from '../components/LoadError'
 import NotesCard from '../components/NotesCard'
 import ProjectFormModal from '../components/ProjectFormModal'
 import ShareCardModal from '../components/ShareCardModal'
@@ -108,6 +110,8 @@ function ContextMenu({ open, onClose, onEdit, onDuplicate, onArchive, onShare, o
   )
 }
 
+const SAVE_FAILED = 'No se pudo guardar. Revisa tu conexión.'
+
 function ProjectDetailPage({
   projects,
   onAddProject,
@@ -130,6 +134,7 @@ function ProjectDetailPage({
   const [shareOpen, setShareOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState(null)
   const [finishOpen, setFinishOpen] = useState(false)
   const [toast, setToast] = useState(null)
 
@@ -138,6 +143,8 @@ function ProjectDetailPage({
   const [materialsList, setMaterialsList] = useState([])
   const [daysWorked, setDaysWorked] = useState(0)
   const loadedRef = useRef(null)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     const onScroll = () => setShowCondensedTitle(window.scrollY > 70)
@@ -149,6 +156,7 @@ function ProjectDetailPage({
   useEffect(() => {
     if (!id || loadedRef.current === id) return
     loadedRef.current = id
+    setLoadError(false)
     Promise.all([
       fetchCounterSections(id),
       fetchNotes(id),
@@ -161,8 +169,12 @@ function ProjectDetailPage({
         setMaterialsList(materials)
         setDaysWorked(activityDaysCount)
       })
-      .catch((error) => console.error(error))
-  }, [id])
+      .catch((error) => {
+        console.error(error)
+        loadedRef.current = null
+        setLoadError(true)
+      })
+  }, [id, reloadKey])
 
   const currentCount = project?.currentCount ?? 0
 
@@ -194,6 +206,17 @@ function ProjectDetailPage({
     ? [...new Set(materialsList.map((m) => m.color || m.name))].slice(0, 3).join(', ')
     : 'Sin materiales todavía'
 
+  const showError = (message = SAVE_FAILED) => setToast({ icon: 'warning', message })
+
+  const changeStatus = async (updates) => {
+    try {
+      await onUpdateProject(project.id, updates)
+    } catch (error) {
+      console.error(error)
+      showError()
+    }
+  }
+
   const goToCounter = async () => {
     if (project.status !== 'en_progreso') {
       await onUpdateProject(project.id, { status: 'en_progreso' }).catch(console.error)
@@ -205,22 +228,33 @@ function ProjectDetailPage({
   // queda en el P2 del original — saltar a un duplicado casi idéntico
   // desorienta — y ofrece "Ver"/"Deshacer" en el toast en su lugar.
   const handleDuplicate = async () => {
-    const created = await onAddProject({
-      name: `${project.name} (copia)`,
-      craftType: project.craftType,
-      recipient: project.recipient,
-      pieceType: project.pieceType,
-      difficulty: project.difficulty,
-      unitLabel: project.unitLabel,
-      targetCount: project.targetCount,
-      status: 'sin_empezar',
-    })
+    let created
+    try {
+      created = await onAddProject({
+        name: `${project.name} (copia)`,
+        craftType: project.craftType,
+        recipient: project.recipient,
+        pieceType: project.pieceType,
+        difficulty: project.difficulty,
+        unitLabel: project.unitLabel,
+        targetCount: project.targetCount,
+        status: 'sin_empezar',
+      })
+    } catch (error) {
+      console.error(error)
+      showError('No se pudo duplicar. Revisa tu conexión.')
+      return
+    }
     setToast({
       icon: 'check',
       message: 'Proyecto duplicado',
       actions: [
         { label: 'Ver', tone: 'bone', onClick: () => navigate(`/proyectos/${created.id}`) },
-        { label: 'Deshacer', tone: 'lime', onClick: () => onDeleteProject(created.id).catch(console.error) },
+        { label: 'Deshacer', tone: 'lime', onClick: () => onDeleteProject(created.id).catch((error) => {
+          console.error(error)
+          // En otro tick: Toast se cierra justo después de onClick.
+          setTimeout(() => showError('No se pudo deshacer. Revisa tu conexión.'))
+        }) },
       ],
     })
   }
@@ -236,6 +270,7 @@ function ProjectDetailPage({
       await onUpdateProject(project.id, { status: 'archivado' })
     } catch (error) {
       console.error(error)
+      showError()
       return
     }
     navigate('/', {
@@ -249,32 +284,30 @@ function ProjectDetailPage({
     })
   }
 
-  const handlePause = () => {
-    onUpdateProject(project.id, { status: 'pausado' }).catch(console.error)
-  }
+  const handlePause = () => changeStatus({ status: 'pausado' })
 
   // Mismo efecto que "Reanudar y contar" en la tarjeta de progreso (que
   // además abre el contador) — este atajo del menú "···" solo reanuda, sin
   // navegar, para quien quiera reanudar sin entrar a contar todavía.
-  const handleResume = () => {
-    onUpdateProject(project.id, { status: 'en_progreso' }).catch(console.error)
-  }
+  const handleResume = () => changeStatus({ status: 'en_progreso' })
 
   const handleMarkFinished = async () => {
     setFinishOpen(false)
-    await onUpdateProject(project.id, {
+    await changeStatus({
       status: 'terminado',
       finishedAt: new Date().toISOString().slice(0, 10),
-    }).catch(console.error)
+    })
   }
 
   const handleDeleteProject = async () => {
     setDeleting(true)
+    setDeleteError(null)
     try {
       await onDeleteProject(project.id)
       navigate('/')
     } catch (error) {
       console.error(error)
+      setDeleteError('No se pudo eliminar. Revisa tu conexión.')
       setDeleting(false)
     }
   }
@@ -322,10 +355,10 @@ function ProjectDetailPage({
               {hasTarget ? (
                 <>
                   <span><b className="font-bold text-ink">{pct}%</b> completado</span>
-                  <span>Quedan {remaining} {project.unitLabel}{remaining === 1 ? '' : 's'}</span>
+                  <span>{remaining === 1 ? 'Queda' : 'Quedan'} {remaining} {unitFor(remaining, project.unitLabel)}</span>
                 </>
               ) : (
-                <span>{currentCount} {project.unitLabel}{currentCount === 1 ? '' : 's'} registradas</span>
+                <span>{currentCount} {unitFor(currentCount, project.unitLabel)} hasta ahora</span>
               )}
             </div>
 
@@ -357,44 +390,53 @@ function ProjectDetailPage({
           </div>
 
           <div className="mb-[22px] flex flex-col gap-3">
-            <NotesCard
-              notes={notes}
-              sections={sections}
-              projectId={id}
-              userId={userId}
-              onCreateNote={(created) => setNotes((prev) => [created, ...prev])}
-            />
+            {loadError ? (
+              <LoadError
+                message="No hemos podido cargar los apuntes y materiales"
+                onRetry={() => setReloadKey((key) => key + 1)}
+              />
+            ) : (
+              <>
+                <NotesCard
+                  notes={notes}
+                  sections={sections}
+                  projectId={id}
+                  userId={userId}
+                  onCreateNote={(created) => setNotes((prev) => [created, ...prev])}
+                />
 
-            <Link
-              to={`/proyectos/${id}/materiales`}
-              className="flex items-center gap-[15px] rounded-[18px] bg-surface p-[17px] shadow-[0_3px_14px_rgba(58,52,46,0.07),0_1px_2px_rgba(58,52,46,0.04)] transition hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-ink/[0.08] text-ink">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[21px] w-[21px]">
-                  <circle cx="7" cy="8" r="3.5" />
-                  <path d="M10 8c4 0 7 2 7 6v3" />
-                  <circle cx="17" cy="17" r="2" />
-                </svg>
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-journal text-[19px] font-semibold leading-[1.15] text-ink">Materiales</div>
-                <div className="mt-1.5 flex items-center gap-[9px]">
-                  {materialSamples.length > 0 && (
-                    <span className="inline-flex shrink-0">
-                      {materialSamples.map((m, i) => (
-                        <span
-                          key={m.id}
-                          className="h-[15px] w-[15px] rounded-full border-2 border-surface bg-ink/25"
-                          style={i > 0 ? { marginLeft: '-6px' } : undefined}
-                        />
-                      ))}
-                    </span>
-                  )}
-                  <span className="truncate font-ui text-xs tracking-[0.02em] text-[#7A736A]">{materialsSummary}</span>
-                </div>
-              </div>
-              <ChevronRight />
-            </Link>
+                <Link
+                  to={`/proyectos/${id}/materiales`}
+                  className="flex items-center gap-[15px] rounded-[18px] bg-surface p-[17px] shadow-[0_3px_14px_rgba(58,52,46,0.07),0_1px_2px_rgba(58,52,46,0.04)] transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-ink/[0.08] text-ink">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[21px] w-[21px]">
+                      <circle cx="7" cy="8" r="3.5" />
+                      <path d="M10 8c4 0 7 2 7 6v3" />
+                      <circle cx="17" cy="17" r="2" />
+                    </svg>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-journal text-[19px] font-semibold leading-[1.15] text-ink">Materiales</div>
+                    <div className="mt-1.5 flex items-center gap-[9px]">
+                      {materialSamples.length > 0 && (
+                        <span className="inline-flex shrink-0">
+                          {materialSamples.map((m, i) => (
+                            <span
+                              key={m.id}
+                              className="h-[15px] w-[15px] rounded-full border-2 border-surface bg-ink/25"
+                              style={i > 0 ? { marginLeft: '-6px' } : undefined}
+                            />
+                          ))}
+                        </span>
+                      )}
+                      <span className="truncate font-ui text-xs tracking-[0.02em] text-[#7A736A]">{materialsSummary}</span>
+                    </div>
+                  </div>
+                  <ChevronRight />
+                </Link>
+              </>
+            )}
           </div>
 
           <div className="mx-0.5 mb-3 font-ui text-[10px] font-bold uppercase tracking-[0.16em] text-[#6F675D]">
@@ -487,7 +529,8 @@ function ProjectDetailPage({
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onClick={() => !deleting && setDeleteOpen(false)}>
             <div className="brand-v2 w-full max-w-[320px] rounded-2xl bg-bone p-5 text-center shadow-xl" onClick={(event) => event.stopPropagation()}>
               <p className="font-journal text-lg font-semibold text-ink">¿Eliminar "{project.name}"?</p>
-              <p className="mt-1.5 font-ui text-sm text-ink/60">Se borrarán también su contador, diario y materiales. Esta acción no se puede deshacer.</p>
+              <p className="mt-1.5 font-ui text-sm text-ink/60">Se borrarán también su contador, apuntes y materiales. Esta acción no se puede deshacer.</p>
+              {deleteError && <p role="alert" className="mt-2 font-ui text-sm text-danger-deep">{deleteError}</p>}
               <div className="mt-5 flex flex-col gap-2">
                 <button type="button" onClick={handleDeleteProject} disabled={deleting} className="rounded-full bg-danger py-2.5 font-ui text-sm font-bold text-bone transition active:scale-[0.98] disabled:opacity-50">
                   {deleting ? 'Eliminando...' : 'Eliminar proyecto'}

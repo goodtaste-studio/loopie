@@ -62,7 +62,10 @@ function ProjectsPage({
               onClick: () =>
                 onUpdateProject(incoming.undo.projectId, {
                   status: incoming.undo.previousStatus,
-                }).catch(console.error),
+                }).catch((error) => {
+                  console.error(error)
+                  setToast({ icon: 'warning', message: 'No se pudo deshacer. Revisa tu conexión.' })
+                }),
             },
           ]
         : [],
@@ -219,7 +222,7 @@ function ProjectsPage({
               </div>
 
               <p className="mb-3 shrink-0 font-ui text-xs text-ink/40">
-                {filteredProjects.length} de {projects.length} proyectos
+                {filteredProjects.length} de {projects.length} {projects.length === 1 ? 'proyecto' : 'proyectos'}
               </p>
 
               {sections.length > 0 ? (

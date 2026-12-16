@@ -4,8 +4,7 @@ import { supabase } from '../supabaseClient'
 // counter_activity_days en supabase/schema.sql. `ignoreDuplicates` hace el
 // upsert un no-op barato cuando ya existe la fila de hoy, así que es seguro
 // llamarlo en cada +1/-1 sin lógica de caché en el cliente.
-export async function recordCounterActivity(projectId) {
-  const activityDate = new Date().toISOString().slice(0, 10)
+export async function recordCounterActivity(projectId, activityDate = new Date().toISOString().slice(0, 10)) {
   const { error } = await supabase
     .from('counter_activity_days')
     .upsert(

@@ -11,6 +11,7 @@ import {
 } from '../lib/api/materials'
 import Chip from '../components/Chip'
 import CurrencyInput from '../components/CurrencyInput'
+import LoadError from '../components/LoadError'
 import Stepper from '../components/Stepper'
 import Toast from '../components/Toast'
 
@@ -94,6 +95,7 @@ function MaterialEditor({ material, onSave, onClose }) {
   const [price, setPrice] = useState(material?.price ?? null)
   const [acquired, setAcquired] = useState(material?.acquired ?? false)
   const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState(null)
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false)
 
   const initial = useRef({ type, name, brand, color, colorReference, gramsPerSkein, quantity, price, acquired })
@@ -134,8 +136,12 @@ function MaterialEditor({ material, onSave, onClose }) {
     event.preventDefault()
     if (!name.trim() || isSaving) return
     setIsSaving(true)
+    setSaveError(null)
     try {
       await onSave({ type, name: name.trim(), brand, color, colorReference, gramsPerSkein, quantity, price, acquired })
+    } catch (error) {
+      console.error(error)
+      setSaveError('No se pudo guardar el material. Intenta de nuevo.')
     } finally {
       setIsSaving(false)
     }
@@ -274,6 +280,9 @@ function MaterialEditor({ material, onSave, onClose }) {
 
       <div className="shrink-0 border-t border-ink/10 bg-bone px-4 py-3 sm:px-6">
         <div className="mx-auto w-full lg:max-w-[800px]">
+          {saveError && (
+            <p role="alert" className="mb-2 text-center text-sm text-danger">{saveError}</p>
+          )}
           <button
             type="submit"
             form="material-form"
@@ -332,19 +341,25 @@ function MaterialsPage({ projects }) {
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingMaterial, setEditingMaterial] = useState(null)
   const [toast, setToast] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!id) return
     let isMounted = true
+    setLoadError(false)
     fetchMaterials(id)
       .then((data) => {
         if (isMounted) setMaterials(data)
       })
-      .catch((error) => console.error(error))
+      .catch((error) => {
+        console.error(error)
+        if (isMounted) setLoadError(true)
+      })
     return () => {
       isMounted = false
     }
-  }, [id])
+  }, [id, reloadKey])
 
   const openNew = () => {
     setEditingMaterial(null)
@@ -358,8 +373,8 @@ function MaterialsPage({ projects }) {
 
   const handleSaveMaterial = async (values) => {
     if (editingMaterial) {
-      setMaterials((prev) => prev.map((m) => (m.id === editingMaterial.id ? { ...m, ...values } : m)))
       await updateMaterialRow(editingMaterial.id, values)
+      setMaterials((prev) => prev.map((m) => (m.id === editingMaterial.id ? { ...m, ...values } : m)))
     } else {
       const created = await createMaterial(project.id, values)
       setMaterials((prev) => [...prev, created])
@@ -372,7 +387,13 @@ function MaterialsPage({ projects }) {
     if (!material) return
     const next = !material.acquired
     setMaterials((prev) => prev.map((m) => (m.id === materialId ? { ...m, acquired: next } : m)))
-    await setMaterialAcquired(materialId, next).catch(console.error)
+    try {
+      await setMaterialAcquired(materialId, next)
+    } catch (error) {
+      console.error(error)
+      setMaterials((prev) => prev.map((m) => (m.id === materialId ? { ...m, acquired: !next } : m)))
+      setToast({ icon: 'warning', message: 'No se pudo guardar. Revisa tu conexión.' })
+    }
   }
 
   // Directo + Deshacer (mismo Toast que Duplicar/Archivar y Diario) — ver
@@ -383,7 +404,11 @@ function MaterialsPage({ projects }) {
     setMaterials((prev) => prev.filter((m) => m.id !== materialId))
 
     const timer = setTimeout(() => {
-      deleteMaterialRow(materialId).catch(console.error)
+      deleteMaterialRow(materialId).catch((error) => {
+        console.error(error)
+        setMaterials((prev) => [...prev, material])
+        setToast({ icon: 'warning', message: `No se pudo eliminar "${material.name}"` })
+      })
     }, DELETE_GRACE_MS)
 
     setToast({
@@ -437,11 +462,16 @@ function MaterialsPage({ projects }) {
             Materiales
           </h1>
           <p className="mb-6 mt-1 font-ui text-sm text-ink/40">
-            {totalCount} · {acquiredCount} conseguidos ·{' '}
+            {totalCount} · {acquiredCount} {acquiredCount === 1 ? 'conseguido' : 'conseguidos'} ·{' '}
             <span className="font-bold text-ink">{formatEuro(totalPrice)}</span>
           </p>
 
-          {materials.length === 0 ? (
+          {loadError ? (
+            <LoadError
+              message="No hemos podido cargar los materiales"
+              onRetry={() => setReloadKey((key) => key + 1)}
+            />
+          ) : materials.length === 0 ? (
             <div className="flex flex-col items-center px-4 pt-10 text-center">
               <div className="mb-5 flex h-[78px] w-[78px] items-center justify-center rounded-[24px] bg-ink/[0.06]">
                 <BoxIcon />
