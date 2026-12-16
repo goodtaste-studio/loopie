@@ -7,6 +7,8 @@ function fromRow(row) {
     type: row.type ?? 'otro',
     brand: row.brand ?? '',
     color: row.color ?? '',
+    colorReference: row.color_reference ?? '',
+    gramsPerSkein: row.grams_per_skein ?? null,
     quantity: row.quantity ?? null,
     price: row.price ?? null,
     acquired: row.acquired ?? false,
@@ -24,6 +26,8 @@ function toRow(values) {
     type: values.type ?? 'otro',
     brand: values.brand ?? '',
     color: values.color ?? '',
+    color_reference: values.colorReference ?? '',
+    grams_per_skein: values.gramsPerSkein ?? null,
     quantity: values.quantity ?? null,
     price: values.price ?? null,
   }

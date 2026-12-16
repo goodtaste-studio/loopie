@@ -88,13 +88,15 @@ function MaterialEditor({ material, onSave, onClose }) {
   const [name, setName] = useState(material?.name ?? '')
   const [brand, setBrand] = useState(material?.brand ?? '')
   const [color, setColor] = useState(material?.color ?? '')
+  const [colorReference, setColorReference] = useState(material?.colorReference ?? '')
+  const [gramsPerSkein, setGramsPerSkein] = useState(material?.gramsPerSkein ?? null)
   const [quantity, setQuantity] = useState(material?.quantity ?? 0)
   const [price, setPrice] = useState(material?.price ?? null)
   const [acquired, setAcquired] = useState(material?.acquired ?? false)
   const [isSaving, setIsSaving] = useState(false)
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false)
 
-  const initial = useRef({ type, name, brand, color, quantity, price, acquired })
+  const initial = useRef({ type, name, brand, color, colorReference, gramsPerSkein, quantity, price, acquired })
 
   const fields = MATERIAL_TYPE_META[type]?.fields ?? []
 
@@ -103,6 +105,8 @@ function MaterialEditor({ material, onSave, onClose }) {
     setType(nextType)
     if (!nextFields.includes('brand')) setBrand('')
     if (!nextFields.includes('color')) setColor('')
+    if (!nextFields.includes('colorReference')) setColorReference('')
+    if (!nextFields.includes('gramsPerSkein')) setGramsPerSkein(null)
     if (!nextFields.includes('quantity')) setQuantity(0)
     if (!nextFields.includes('price')) setPrice(null)
   }
@@ -112,6 +116,8 @@ function MaterialEditor({ material, onSave, onClose }) {
     name !== initial.current.name ||
     brand !== initial.current.brand ||
     color !== initial.current.color ||
+    colorReference !== initial.current.colorReference ||
+    gramsPerSkein !== initial.current.gramsPerSkein ||
     quantity !== initial.current.quantity ||
     price !== initial.current.price ||
     acquired !== initial.current.acquired
@@ -129,7 +135,7 @@ function MaterialEditor({ material, onSave, onClose }) {
     if (!name.trim() || isSaving) return
     setIsSaving(true)
     try {
-      await onSave({ type, name: name.trim(), brand, color, quantity, price, acquired })
+      await onSave({ type, name: name.trim(), brand, color, colorReference, gramsPerSkein, quantity, price, acquired })
     } finally {
       setIsSaving(false)
     }
@@ -190,6 +196,42 @@ function MaterialEditor({ material, onSave, onClose }) {
                   <div className="flex-1">
                     <p className="mb-2 font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">Color</p>
                     <input type="text" value={color} onChange={(event) => setColor(event.target.value)} placeholder="Ej. Teja" className={inputClass} />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(fields.includes('colorReference') || fields.includes('gramsPerSkein')) && (
+              <div className="mb-5 flex gap-2">
+                {fields.includes('colorReference') && (
+                  <div className="flex-1">
+                    <p className="mb-2 font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">Referencia de color</p>
+                    <input
+                      type="text"
+                      value={colorReference}
+                      onChange={(event) => setColorReference(event.target.value)}
+                      placeholder="Ej. Drops Merino Extra Fine, color 05"
+                      className={inputClass}
+                    />
+                  </div>
+                )}
+                {fields.includes('gramsPerSkein') && (
+                  <div className="flex-1">
+                    <p className="mb-2 font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F675D]">Gramos por ovillo</p>
+                    <div className="flex h-[54px] items-center rounded-[14px] border-[1.5px] border-ink/20 bg-surface px-4 focus-within:border-ink focus-within:shadow-[0_0_0_3px_rgba(58,52,46,0.12)]">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={gramsPerSkein ?? ''}
+                        onChange={(event) => {
+                          const digits = event.target.value.replace(/[^0-9]/g, '')
+                          setGramsPerSkein(digits === '' ? null : Number(digits))
+                        }}
+                        placeholder="50"
+                        className="w-full min-w-0 bg-transparent font-ui text-[15px] text-ink placeholder:text-ink/40 focus:outline-none"
+                      />
+                      <span className="shrink-0 font-ui text-[15px] font-bold text-[#8A8278]">g</span>
+                    </div>
                   </div>
                 )}
               </div>

@@ -439,6 +439,18 @@ function ProjectDetailPage({
               <span className="font-ui text-xs tracking-[0.03em] text-[#8A8278]">Dificultad</span>
               <span className="text-right font-journal text-[15px] text-ink">{difficultyLabel}</span>
             </div>
+            {project.patternName && (
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="font-ui text-xs tracking-[0.03em] text-[#8A8278]">Patrón</span>
+                <span className="text-right font-journal text-[15px] text-ink">{project.patternName}</span>
+              </div>
+            )}
+            {project.designer && (
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="font-ui text-xs tracking-[0.03em] text-[#8A8278]">Diseñadora/marca</span>
+                <span className="text-right font-journal text-[15px] text-ink">{project.designer}</span>
+              </div>
+            )}
           </div>
 
           {project.status !== 'terminado' && (

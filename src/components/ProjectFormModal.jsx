@@ -27,6 +27,8 @@ const EMPTY_FORM = {
   cover: null,
   unitLabel: 'fila',
   targetCount: '',
+  patternName: '',
+  designer: '',
 }
 
 function formFromProject(project) {
@@ -38,6 +40,8 @@ function formFromProject(project) {
     cover: project.cover,
     unitLabel: project.unitLabel ?? 'fila',
     targetCount: project.targetCount != null ? String(project.targetCount) : '',
+    patternName: project.patternName ?? '',
+    designer: project.designer ?? '',
   }
 }
 
@@ -276,6 +280,8 @@ function ProjectFormModal({
         difficulty: form.difficulty,
         unitLabel: form.unitLabel.trim() || 'fila',
         targetCount: form.targetCount === '' ? null : Number(form.targetCount),
+        patternName: form.patternName.trim(),
+        designer: form.designer.trim(),
         ...(startFromCount != null
           ? { status: 'en_progreso', currentCount: startFromCount }
           : {}),
@@ -392,6 +398,31 @@ function ProjectFormModal({
                   <ChevronDownIcon />
                 </button>
               )}
+            </FormField>
+
+            <FormField label="Patrón · opcional">
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <input
+                    type="text"
+                    value={form.patternName}
+                    onChange={(event) => updateField('patternName')(event.target.value)}
+                    placeholder="Ej. Sophie Scarf"
+                    className={inputClass}
+                  />
+                  <p className="mt-1.5 font-ui text-[11px] text-ink/40">nombre</p>
+                </div>
+                <div className="flex-1">
+                  <input
+                    type="text"
+                    value={form.designer}
+                    onChange={(event) => updateField('designer')(event.target.value)}
+                    placeholder="Ej. PetiteKnit"
+                    className={inputClass}
+                  />
+                  <p className="mt-1.5 font-ui text-[11px] text-ink/40">diseñadora/marca</p>
+                </div>
+              </div>
             </FormField>
 
             <FormField label="Objetivo · opcional">

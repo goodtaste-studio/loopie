@@ -702,3 +702,16 @@ create policy "insert own preferences" on public.user_preferences
 drop policy if exists "update own preferences" on public.user_preferences;
 create policy "update own preferences" on public.user_preferences
   for update using (user_id = auth.uid());
+
+-- ============================================================
+-- MIGRACIÓN: Patrón + diseñadora/marca (Ficha del proyecto) y referencia
+-- de color + gramos por ovillo (Materiales) — handoff "Dos añadidos
+-- pequeños". Texto libre y numérico opcional, sin lógica de búsqueda ni
+-- agrupación todavía (solo se guardan los datos por ahora).
+-- Seguro de re-ejecutar.
+-- ============================================================
+alter table public.projects add column if not exists pattern_name text not null default '';
+alter table public.projects add column if not exists designer text not null default '';
+
+alter table public.materials add column if not exists color_reference text not null default '';
+alter table public.materials add column if not exists grams_per_skein numeric;

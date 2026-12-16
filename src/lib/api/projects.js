@@ -15,6 +15,8 @@ function fromRow(row) {
     difficulty: row.difficulty,
     unitLabel: row.unit_label ?? 'fila',
     targetCount: row.target_count,
+    patternName: row.pattern_name ?? '',
+    designer: row.designer ?? '',
     currentCount: row.current_count ?? 0,
     sectionStart: row.section_start ?? 0,
     timeSpentSeconds: row.time_spent_seconds ?? 0,
@@ -35,6 +37,8 @@ function toRow(project) {
   if (project.difficulty !== undefined) row.difficulty = project.difficulty
   if (project.unitLabel !== undefined) row.unit_label = project.unitLabel || 'fila'
   if (project.targetCount !== undefined) row.target_count = project.targetCount || null
+  if (project.patternName !== undefined) row.pattern_name = project.patternName
+  if (project.designer !== undefined) row.designer = project.designer
   if (project.currentCount !== undefined) row.current_count = project.currentCount
   if (project.sectionStart !== undefined) row.section_start = project.sectionStart
   if (project.timeSpentSeconds !== undefined) row.time_spent_seconds = project.timeSpentSeconds
